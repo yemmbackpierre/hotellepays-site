@@ -50,6 +50,7 @@ interface WebhookInfoState {
   verifyToken: string;
   verifyTokenSource: 'env' | 'derived' | 'ephemeral';
   appSecretConfigured: boolean;
+  subscribedFields: string[];
   events: WhatsAppWebhookEventRecord[];
 }
 
@@ -58,7 +59,7 @@ interface ReservationsManagerProps {
 }
 
 const inputClass =
-  'w-full rounded-lg bg-slate-950 border border-slate-700/80 text-slate-100 placeholder-slate-500 px-3 py-2 text-xs focus:outline-none focus:border-amber-500';
+  'w-full rounded-xl bg-white border border-[#DDD5C9] text-[#1F1A17] placeholder-[#A89E93] px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#A67628] focus:ring-4 focus:ring-[#A67628]/10';
 
 const MONTHS_FR = [
   'janv.',
@@ -231,6 +232,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
           verifyToken: data.verifyToken || '',
           verifyTokenSource: data.verifyTokenSource || 'derived',
           appSecretConfigured: Boolean(data.appSecretConfigured),
+          subscribedFields: Array.isArray(data.subscribedFields) ? data.subscribedFields : [],
           events: Array.isArray(data.events) ? data.events : [],
         });
       }
@@ -591,9 +593,27 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                 </div>
               </div>
 
+              {webhookInfo.subscribedFields.length > 0 && (
+                <div className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                    Champs Meta pris en charge ({webhookInfo.subscribedFields.length})
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {webhookInfo.subscribedFields.map((fieldName) => (
+                      <code
+                        key={fieldName}
+                        className="rounded bg-slate-900 border border-slate-800 px-2 py-0.5 text-[10px] text-emerald-300"
+                      >
+                        {fieldName}
+                      </code>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold text-slate-300">
-                  Derniers événements WhatsApp reçus (statuts &amp; messages)
+                  Derniers événements WhatsApp reçus (messages, appels, modèles, compte, sécurité)
                 </span>
                 <button
                   type="button"
@@ -607,36 +627,75 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
               {webhookInfo.events.length === 0 ? (
                 <div className="rounded-lg bg-slate-950 border border-slate-800/80 px-3 py-2.5 text-[11px] text-slate-400">
-                  Aucun événement WhatsApp reçu pour le moment. Une fois configuré dans Meta Developers
-                  (champ abonné : <code>messages</code>), les statuts de livraison et messages entrants apparaîtront ici.
+                  Aucun événement WhatsApp reçu pour le moment. Une fois configuré dans Meta Developers,
+                  les statuts, messages, appels, alertes compte, modèles, qualité numéro et événements de
+                  sécurité apparaîtront ici.
                 </div>
               ) : (
-                <div className="max-h-48 overflow-y-auto space-y-1.5">
-                  {webhookInfo.events.slice(0, 12).map((ev) => (
-                    <div
-                      key={ev.id}
-                      className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="text-slate-200 font-medium">
-                          {ev.kind === 'status'
-                            ? `Statut : ${ev.status || '—'}`
-                            : `Message (${ev.messageType || 'text'})${
-                                ev.profileName ? ` de ${ev.profileName}` : ''
-                              }`}
-                          {ev.reservationNumber ? ` · Réf ${ev.reservationNumber}` : ''}
-                        </div>
-                        {(ev.preview || ev.errorDetails) && (
-                          <div className="text-slate-400 truncate max-w-xl">
-                            {ev.errorDetails || ev.preview}
+                <div className="max-h-56 overflow-y-auto space-y-1.5">
+                  {webhookInfo.events.slice(0, 20).map((ev) => {
+                    const sevColor =
+                      ev.severity === 'critical'
+                        ? 'text-red-300'
+                        : ev.severity === 'warning'
+                        ? 'text-amber-300'
+                        : ev.severity === 'success'
+                        ? 'text-emerald-300'
+                        : 'text-slate-200';
+                    const title =
+                      ev.kind === 'status'
+                        ? `Statut message : ${ev.status || '—'}`
+                        : ev.kind === 'message'
+                        ? `Message (${ev.messageType || 'text'})${
+                            ev.profileName ? ` de ${ev.profileName}` : ''
+                          }`
+                        : ev.kind === 'call'
+                        ? `Appel WhatsApp${ev.profileName ? ` · ${ev.profileName}` : ''}${
+                            ev.eventName ? ` · ${ev.eventName}` : ''
+                          }`
+                        : ev.kind === 'template_status'
+                        ? `Statut modèle : ${ev.templateName || '—'} (${ev.eventName || '—'})`
+                        : ev.kind === 'template_quality'
+                        ? `Qualité modèle : ${ev.templateName || '—'} (${ev.eventName || '—'})`
+                        : ev.kind === 'phone_name'
+                        ? `Nom vérifié numéro : ${ev.eventName || '—'}`
+                        : ev.kind === 'phone_quality'
+                        ? `Qualité numéro : ${ev.eventName || '—'}`
+                        : ev.kind === 'account_alert'
+                        ? `Alerte compte : ${ev.eventName || '—'}`
+                        : ev.kind === 'account_review'
+                        ? `Examen compte : ${ev.eventName || '—'}`
+                        : ev.kind === 'account_update'
+                        ? `Mise à jour compte : ${ev.eventName || '—'}`
+                        : `Sécurité WhatsApp : ${ev.eventName || '—'}`;
+
+                    return (
+                      <div
+                        key={ev.id}
+                        className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="space-y-0.5 min-w-0 flex-1">
+                          <div className={`${sevColor} font-medium flex flex-wrap items-center gap-1.5`}>
+                            <span>{title}</span>
+                            {ev.field && (
+                              <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                {ev.field}
+                              </code>
+                            )}
+                            {ev.reservationNumber ? ` · Réf ${ev.reservationNumber}` : ''}
                           </div>
-                        )}
+                          {(ev.details || ev.errorDetails || ev.preview) && (
+                            <div className="text-slate-400 truncate max-w-2xl">
+                              {ev.errorDetails || ev.details || ev.preview}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 shrink-0">
+                          {formatDateTimeFr(ev.receivedAt)}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        {formatDateTimeFr(ev.receivedAt)}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

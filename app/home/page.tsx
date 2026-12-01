@@ -15,6 +15,7 @@ import BlogSection from "@/app/components/BlogSection";
 import InstagramSection from "@/app/components/InstagramSection";
 import PresentationRomsSection from "@/app/components/PresentationRomsSection";
 import FoodExploreSection from "@/app/components/FoodExploreSection";
+import ProfileCtaSection from "@/app/components/ProfileCtaSection";
 import { suggestKeywords } from '@/app/lib/seo';
 import { getSiteContent } from '@/app/lib/siteContent';
 
@@ -44,6 +45,7 @@ const HomePage = async () => {
             <FeaturesSection features={siteContent.features} />
             <GallerySection images={siteContent.gallery} />
             <SuitesSection suites={siteContent.suites} />
+            <ProfileCtaSection />
             <FoodExploreSection items={siteContent.foods} />
             <DestinationSection destinations={siteContent.destinations} />
             <TestimonialSection testimonials={siteContent.testimonials} />

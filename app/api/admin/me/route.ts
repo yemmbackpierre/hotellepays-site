@@ -12,6 +12,7 @@ export async function GET() {
       email: session.email,
       name: session.name,
       role: session.role,
+      ...(session.phone ? { phone: session.phone } : {}),
     },
   });
 }

@@ -1,8 +1,10 @@
 [
   {
     "email": "admin@hotellepays.com",
+    "phone": "+221 77 698 63 82",
     "password": "LePaysAdmin2026!",
     "name": "Administrateur Hôtel Le Pays",
-    "role": "superadmin"
+    "role": "superadmin",
+    "api_key": "ssdsdff"
   }
 ]

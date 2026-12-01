@@ -70,6 +70,12 @@ export async function POST(req: NextRequest) {
         ok: true,
         processedStatuses: result.processedStatuses,
         processedMessages: result.processedMessages,
+        processedCalls: result.processedCalls,
+        processedTemplateEvents: result.processedTemplateEvents,
+        processedPhoneEvents: result.processedPhoneEvents,
+        processedAccountEvents: result.processedAccountEvents,
+        processedSecurityEvents: result.processedSecurityEvents,
+        totalProcessed: result.totalProcessed,
       },
       { status: 200 }
     );

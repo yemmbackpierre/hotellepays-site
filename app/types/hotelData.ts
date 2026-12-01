@@ -1016,9 +1016,9 @@ export const hotelDefaultInfo  = {
     description: "Hôtel 3 étoiles situé à Sendou, confortable et chaleureux, offrant un service de qualité et des installations adaptées à tous types de voyageurs.",
 
     contacts: {
-        phone: "+221 33 836 02 76",
+        phone: "+221 77 698 6382 / +221 77 546 42 83",
         email: "hotellepays@gmail.com",
-        whatsapp: "+221 77 698 6382"
+        whatsapp: "+221 77 546 42 83"
     },
 
     urlBase: "https://preprod.www.hotellepays.com/booking",
@@ -1249,10 +1249,10 @@ export const footerData = {
         { title: "Sécurité et paiement", link: "/securite-paiement" },
     ],
     contact: {
-        phone: "+221 33 836 02 76",
+        phone: "(+221) 77 698 63 82 / 77 546 42 83",
         email: "hotellepays@gmail.com",
         address: "Près du centre de santé de Sendou Résidentiel, Bargny, Sénégal",
-        whatsapp: "+221 77 698 6382"
+        whatsapp: "+221 77 546 42 83"
     },
     copyright: "© 2025 Hôtel Le Pays. Tous droits réservés.",
     createdBy: "Créé par Pierre Yem Mback",
@@ -1972,7 +1972,7 @@ export const defaultContactInfos: ContactInfoItem[] =  [
         type: "phone",
         icon: "fa-phone",
         title: "Appelez-nous",
-        value: "+221 77 698 63 82",
+        value: "+221 77 698 63 82 / +221 77 546 42 83",
         number: "221776986382",// sans +
         link: "tel:+221776986382",
     },
@@ -1980,9 +1980,9 @@ export const defaultContactInfos: ContactInfoItem[] =  [
         type: "whatsapp",
         title: "WhatsApp",
         icon: "fa fa-whatsapp",
-        value: "+221 77 698 63 82",
-        number: "221776986382",// sans +
-        link: "https://wa.me/221776986382",
+        value: "+221 77 546 42 83",
+        number: "221775464283",// sans +
+        link: "https://wa.me/221775464283",
     },
     {
         type: "email",
@@ -1997,7 +1997,7 @@ export const defaultContactInfos: ContactInfoItem[] =  [
         title: "Horaires",
         value: "Mon - Sat: 8:00 AM - 6:30 PM | Sunday: Closed",
         number: "",
-        link: "+33612345678",
+        link: "+221776986382",
     },
     {
         type: "location",

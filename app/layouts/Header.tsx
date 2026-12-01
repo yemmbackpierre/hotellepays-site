@@ -101,6 +101,16 @@ function Header({ data }: HeaderProps) {
                         {renderMenu(headerData.menu)}
                     </ul>
 
+                    <div className="px-4 py-3">
+                        <Link
+                            href="/profile/"
+                            className="d-flex align-items-center justify-content-center gap-2 text-white text-decoration-none fw-semibold rounded-3 py-2 px-3"
+                            style={{ backgroundColor: "var(--theme-color1, #6f0e0e)", fontSize: "14px" }}
+                        >
+                            <span>Vérifier ma réservation</span>
+                        </Link>
+                    </div>
+
                     {/* Contact */}
                     <ul className="contact-list-one">
                         {headerData.contactInfo.map((info, idx) => (

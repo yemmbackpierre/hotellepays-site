@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, CalendarCheck } from "lucide-react";
 import { BookingData, defaultHotelData, defaultContactInfos, HotelData } from "@/app/types/hotelData";
 
 // Helpers utilitaires au niveau module pour la lecture du select stylisé
@@ -261,6 +263,24 @@ const CheckoutFormSection: React.FC<BookingFormProps> = () => {
                                 </button>
                             </div>
                         </div>
+                    </div>
+
+                    <div
+                        className="mt-3 pt-3 d-flex flex-wrap align-items-center justify-content-between gap-2"
+                        style={{ borderTop: "1px solid rgba(255, 255, 255, 0.14)" }}
+                    >
+                        <div className="d-flex align-items-center gap-2 text-white-50" style={{ fontSize: "14px" }}>
+                            <CalendarCheck className="w-4 h-4 flex-shrink-0 text-white" />
+                            <span>Vous avez déjà une réservation à l’Hôtel Le Pays ?</span>
+                        </div>
+                        <Link
+                            href="/profile/"
+                            className="d-inline-flex align-items-center gap-2 text-white text-decoration-none fw-semibold"
+                            style={{ fontSize: "14px" }}
+                        >
+                            <span>Vérifier ou suivre ma réservation</span>
+                            <ArrowRight className="w-4 h-4 flex-shrink-0" />
+                        </Link>
                     </div>
                 </div>
             </div>

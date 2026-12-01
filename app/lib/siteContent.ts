@@ -1,18 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
 import {
-  AboutData,
-  BlogPost,
-  ContactData,
-  ExploreItem,
-  FAQ,
-  Feature,
-  HeaderDataItem,
-  InstagramItem,
-  Pricing,
-  Room,
-  Service,
-  Testimonial,
   defaultAboutData,
   defaultContactData,
   defaultDestinations,
@@ -32,6 +20,35 @@ import {
   sliderData as defaultSliderData,
   testimonials as defaultTestimonials,
 } from '@/app/types/hotelData';
+import type {
+  AboutData,
+  BlogPost,
+  ContactData,
+  ExploreItem,
+  FAQ,
+  Feature,
+  HeaderDataItem,
+  InstagramItem,
+  Pricing,
+  Room,
+  Service,
+  Testimonial,
+} from '@/app/types/hotelData';
+
+export type {
+  AboutData,
+  BlogPost,
+  ContactData,
+  ExploreItem,
+  FAQ,
+  Feature,
+  HeaderDataItem,
+  InstagramItem,
+  Pricing,
+  Room,
+  Service,
+  Testimonial,
+};
 import {
   EmailTemplatesConfig,
   getDefaultEmailTemplatesConfig,

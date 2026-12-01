@@ -9,20 +9,27 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const email = typeof body?.email === 'string' ? body.email : '';
+    const identifier =
+      typeof body?.identifier === 'string'
+        ? body.identifier
+        : typeof body?.email === 'string'
+        ? body.email
+        : typeof body?.phone === 'string'
+        ? body.phone
+        : '';
     const password = typeof body?.password === 'string' ? body.password : '';
 
-    if (!email || !password) {
+    if (!identifier.trim() || !password) {
       return NextResponse.json(
-        { error: 'Veuillez saisir votre email et votre mot de passe.' },
+        { error: 'Veuillez saisir votre email ou numéro de téléphone et votre mot de passe.' },
         { status: 400 }
       );
     }
 
-    const admin = await verifyAdminCredentials(email, password);
+    const admin = await verifyAdminCredentials(identifier, password);
     if (!admin) {
       return NextResponse.json(
-        { error: 'Email ou mot de passe incorrect.' },
+        { error: 'Email, numéro de téléphone ou mot de passe incorrect.' },
         { status: 401 }
       );
     }

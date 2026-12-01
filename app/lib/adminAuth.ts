@@ -27,17 +27,24 @@ export function getAdminCookieConfig(req: NextRequest) {
 
 export interface AdminRecord {
   email: string;
+  phone?: string;
+  phones?: string[];
   password: string;
   name?: string;
   role?: string;
+  api_key?: string;
 }
 
 export interface AdminSession {
+  jti?: string;
   email: string;
   name: string;
   role: string;
+  phone?: string;
   exp: number;
 }
+
+export const ALLOWED_ADMIN_ROLES = new Set(['superadmin', 'admin']);
 
 const ADMINS_FILE_PATH = path.join(process.cwd(), 'app', 'data', 'admins.json');
 
@@ -73,7 +80,7 @@ export async function readAdminsFromFile(): Promise<AdminRecord[]> {
   }
 }
 
-function safeCompare(a: string, b: string): boolean {
+export function safeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf-8');
   const bufB = Buffer.from(b, 'utf-8');
   if (bufA.length !== bufB.length) {
@@ -100,15 +107,61 @@ function verifyPassword(inputPassword: string, storedPassword: string): boolean 
   return safeCompare(inputPassword, storedPassword);
 }
 
+export function stripAllWhitespace(value: string): string {
+  return value.replace(/[\s\u00A0\u200B]+/g, '');
+}
+
+function normalizePhoneDigits(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return '';
+  let digits = stripAllWhitespace(raw).replace(/\D/g, '');
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+  return digits;
+}
+
+function phonesMatch(candidateRaw: string, storedRaw?: string | null): boolean {
+  const a = normalizePhoneDigits(candidateRaw);
+  const b = normalizePhoneDigits(storedRaw);
+  if (a.length < 7 || b.length < 7) return false;
+  if (a === b) return true;
+  if (a.length === 9 && b === `221${a}`) return true;
+  if (b.length === 9 && a === `221${b}`) return true;
+  return false;
+}
+
 export async function verifyAdminCredentials(
-  email: string,
+  identifier: string,
   password: string
-): Promise<Omit<AdminRecord, 'password'> | null> {
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!normalizedEmail || !password) return null;
+): Promise<Omit<AdminRecord, 'password' | 'api_key'> | null> {
+  const trimmedIdentifier = identifier.trim();
+  if (!trimmedIdentifier || !password) return null;
 
   const admins = await readAdminsFromFile();
-  const match = admins.find((a) => a.email.trim().toLowerCase() === normalizedEmail);
+  const isEmailInput = trimmedIdentifier.includes('@');
+
+  let match: AdminRecord | undefined;
+
+  if (isEmailInput) {
+    const normalizedEmail = trimmedIdentifier.toLowerCase();
+    match = admins.find((a) => a.email.trim().toLowerCase() === normalizedEmail);
+  } else {
+    const compactPhoneInput = stripAllWhitespace(trimmedIdentifier);
+    const inputDigits = normalizePhoneDigits(compactPhoneInput);
+    if (inputDigits.length < 7) return null;
+
+    match = admins.find((a) => {
+      const candidatePhones: Array<string | undefined> = [
+        a.phone,
+        ...(Array.isArray(a.phones) ? a.phones : []),
+      ];
+      if ((a.role || 'admin').trim().toLowerCase() === 'superadmin') {
+        candidatePhones.push(process.env.ADMIN_PHONE, process.env.NOTIFICATIONNUMBER);
+      }
+      return candidatePhones.some((p) => phonesMatch(compactPhoneInput, p));
+    });
+  }
+
   if (!match) return null;
 
   if (!verifyPassword(password, match.password)) {
@@ -117,16 +170,91 @@ export async function verifyAdminCredentials(
 
   return {
     email: match.email,
+    ...(match.phone ? { phone: match.phone } : {}),
     name: match.name || match.email.split('@')[0],
     role: match.role || 'admin',
   };
 }
 
-export function createSessionToken(admin: { email: string; name?: string; role?: string }): string {
+export function isAuthorizedAdminRole(role?: string | null): boolean {
+  if (!role || typeof role !== 'string') return false;
+  return ALLOWED_ADMIN_ROLES.has(role.trim().toLowerCase());
+}
+
+export async function findSsoAuthorizedAdmin(params: {
+  apiKey: string;
+  email?: string;
+}): Promise<{ email: string; phone?: string; name: string; role: string } | null> {
+  const candidateApiKey = params.apiKey.trim();
+  const candidateEmail = (params.email || '').trim().toLowerCase();
+  if (!candidateApiKey) return null;
+
+  const admins = await readAdminsFromFile();
+
+  // Match strictly by api_key (constant-time), preferring exact email match if multiple share an api_key
+  const apiKeyMatches = admins.filter(
+    (a) => typeof a.api_key === 'string' && a.api_key.trim().length > 0 && safeCompare(a.api_key.trim(), candidateApiKey)
+  );
+
+  let match: AdminRecord | undefined;
+  if (apiKeyMatches.length > 0) {
+    if (candidateEmail) {
+      match = apiKeyMatches.find((a) => a.email.trim().toLowerCase() === candidateEmail) || apiKeyMatches[0];
+    } else {
+      match = apiKeyMatches[0];
+    }
+  }
+
+  if (!match) return null;
+
+  const role = (match.role || 'admin').trim();
+  if (!isAuthorizedAdminRole(role)) {
+    return null;
+  }
+
+  return {
+    email: match.email,
+    ...(match.phone ? { phone: match.phone } : {}),
+    name: match.name || match.email.split('@')[0],
+    role,
+  };
+}
+
+export async function findAdminProfileByEmail(
+  email: string
+): Promise<{ email: string; phone?: string; name: string; role: string } | null> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) return null;
+
+  const admins = await readAdminsFromFile();
+  const match = admins.find((a) => a.email.trim().toLowerCase() === normalizedEmail);
+  if (!match) return null;
+
+  const role = (match.role || 'admin').trim();
+  if (!isAuthorizedAdminRole(role)) {
+    return null;
+  }
+
+  return {
+    email: match.email,
+    ...(match.phone ? { phone: match.phone } : {}),
+    name: match.name || match.email.split('@')[0],
+    role,
+  };
+}
+
+export function createSessionToken(admin: {
+  email: string;
+  name?: string;
+  role?: string;
+  phone?: string;
+}): string {
   const payload: AdminSession = {
+    jti: crypto.randomBytes(16).toString('hex'),
     email: admin.email,
     name: admin.name || admin.email,
     role: admin.role || 'admin',
+    ...(admin.phone ? { phone: admin.phone } : {}),
     exp: Date.now() + 1000 * 60 * 60 * 24 * 7, // 7 days
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');

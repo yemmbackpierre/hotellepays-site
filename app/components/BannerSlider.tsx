@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import Link from "next/link";
+import { CalendarCheck } from "lucide-react";
 import { sliderData } from "@/app/types/hotelData";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Autoplay } from "swiper/modules";
@@ -84,7 +86,7 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
                                                     </h1>
                                                     <p className="banner-paragraph">{slide.description}</p>
                                                 </div>
-                                                <div className="banner-btn-box">
+                                                <div className="banner-btn-box d-flex flex-wrap align-items-center gap-3">
                                                     <a className="theme-btn-main" href={slide.buttonLink}>
                             <span className="theme-btn-arrow-left">
                               <img
@@ -100,6 +102,21 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
                               />
                             </span>
                                                     </a>
+                                                    <Link
+                                                        href="/profile/"
+                                                        className="d-inline-flex align-items-center gap-2 text-white text-decoration-none fw-semibold px-4"
+                                                        style={{
+                                                            minHeight: "48px",
+                                                            borderRadius: "30px",
+                                                            border: "1px solid rgba(255, 255, 255, 0.55)",
+                                                            backgroundColor: "rgba(4, 6, 24, 0.48)",
+                                                            backdropFilter: "blur(8px)",
+                                                            fontSize: "15px",
+                                                        }}
+                                                    >
+                                                        <CalendarCheck className="w-4 h-4 flex-shrink-0" />
+                                                        <span>Mes réservations</span>
+                                                    </Link>
                                                 </div>
                                             </div>
                                         </div>

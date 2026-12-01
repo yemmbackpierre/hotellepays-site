@@ -60,16 +60,49 @@ export interface ReservationPdfDispatchSummary {
   deliveryError?: string;
 }
 
+export type WhatsAppWebhookField =
+  | 'account_alerts'
+  | 'account_review_update'
+  | 'account_update'
+  | 'calls'
+  | 'message_template_quality_update'
+  | 'message_template_status_update'
+  | 'messages'
+  | 'phone_number_name_update'
+  | 'phone_number_quality_update'
+  | 'security';
+
+export type WhatsAppWebhookEventKind =
+  | 'status'
+  | 'message'
+  | 'call'
+  | 'template_status'
+  | 'template_quality'
+  | 'phone_name'
+  | 'phone_quality'
+  | 'account_update'
+  | 'account_alert'
+  | 'account_review'
+  | 'security';
+
 export interface WhatsAppWebhookEventRecord {
   id: string;
-  kind: 'status' | 'message';
+  field?: WhatsAppWebhookField;
+  kind: WhatsAppWebhookEventKind;
+  severity?: 'info' | 'success' | 'warning' | 'critical';
   wamid?: string;
+  wabaId?: string;
   phoneNumberId?: string;
+  displayPhoneNumber?: string;
   fromOrRecipient?: string;
   profileName?: string;
   status?: 'sent' | 'delivered' | 'read' | 'failed';
+  eventName?: string;
+  templateName?: string;
+  templateLanguage?: string;
   messageType?: string;
   preview?: string;
+  details?: string;
   reservationNumber?: string;
   signatureVerified: boolean;
   errorDetails?: string;
@@ -91,7 +124,12 @@ export interface AdminAuditEntry {
     | 'reservation.pdf_whatsapp_sent'
     | 'reservation.whatsapp_manager_notified'
     | 'whatsapp.webhook_status'
-    | 'whatsapp.message_received';
+    | 'whatsapp.message_received'
+    | 'whatsapp.call_received'
+    | 'whatsapp.template_event'
+    | 'whatsapp.phone_event'
+    | 'whatsapp.account_event'
+    | 'whatsapp.security_event';
   reservationNumber: string;
   actorEmail: string;
   actorRole: 'admin' | 'client' | 'system';

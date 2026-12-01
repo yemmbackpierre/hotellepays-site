@@ -36,9 +36,9 @@ interface EmailTemplatesEditorProps {
 }
 
 const inputClass =
-  'w-full rounded-lg bg-slate-950 border border-slate-700/80 text-slate-100 placeholder-slate-500 px-3 py-2 text-sm focus:outline-none focus:border-amber-500';
-const labelClass = 'block text-xs font-medium text-slate-300 mb-1';
-const cardClass = 'rounded-xl bg-slate-900 border border-slate-800 p-5 space-y-4';
+  'w-full rounded-xl bg-white border border-[#DDD5C9] text-[#1F1A17] placeholder-[#A89E93] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A67628] focus:ring-4 focus:ring-[#A67628]/10';
+const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-[#4A4037] mb-1.5';
+const cardClass = 'rounded-2xl bg-white border border-[#E7E0D5] p-6 space-y-4 shadow-[0_10px_30px_-15px_rgba(42,33,24,0.06)]';
 
 export default function EmailTemplatesEditor({
   value,

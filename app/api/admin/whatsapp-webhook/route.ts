@@ -4,6 +4,7 @@ import { getRequestPublicOrigin } from '@/app/lib/reservationVerification.server
 import {
   getWhatsAppWebhookVerifyTokenMeta,
   readWhatsAppWebhookEvents,
+  SUBSCRIBED_WHATSAPP_WEBHOOK_FIELDS,
 } from '@/app/lib/whatsappWebhook.server';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
     verifyToken: tokenMeta.token,
     verifyTokenSource: tokenMeta.source,
     appSecretConfigured: Boolean(process.env.WHATSAPP_APP_SECRET?.trim()),
+    subscribedFields: SUBSCRIBED_WHATSAPP_WEBHOOK_FIELDS,
     events,
   });
 }
