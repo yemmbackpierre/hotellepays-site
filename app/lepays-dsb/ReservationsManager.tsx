@@ -59,7 +59,7 @@ interface ReservationsManagerProps {
 }
 
 const inputClass =
-  'w-full rounded-xl bg-white border border-[#DDD5C9] text-[#1F1A17] placeholder-[#A89E93] px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#A67628] focus:ring-4 focus:ring-[#A67628]/10';
+  'w-full rounded-lg bg-white border border-gray-200 text-gray-900 placeholder-gray-400 px-3.5 py-2 text-xs focus:outline-none focus:border-[#9A6B1E] focus:ring-2 focus:ring-[#9A6B1E]/10';
 
 const MONTHS_FR = [
   'janv.',
@@ -98,23 +98,23 @@ function statusBadge(status: ReservationStatus) {
     case 'confirmed':
       return {
         label: 'Confirmée',
-        cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       };
     case 'cancelled':
       return {
         label: 'Annulée',
-        cls: 'bg-red-500/15 text-red-300 border-red-500/30',
+        cls: 'bg-red-50 text-red-700 border-red-200',
       };
     case 'completed':
       return {
         label: 'Terminée',
-        cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        cls: 'bg-sky-50 text-sky-700 border-sky-200',
       };
     case 'pending':
     default:
       return {
         label: 'En attente',
-        cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        cls: 'bg-amber-50 text-amber-800 border-amber-200',
       };
   }
 }
@@ -405,30 +405,30 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
   const csvExportUrl = `/api/admin/reservations/?${buildQueryString(false)}&format=csv`;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white m-0">
+          <h2 className="text-base font-semibold text-gray-900 m-0">
             Gestion des réservations
           </h2>
-          <p className="text-xs text-slate-400 m-0">
+          <p className="text-xs text-gray-500 m-0">
             Validez, annulez, exportez les confirmations PDF officielles et suivez les notifications.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={csvExportUrl}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 text-xs font-medium no-underline transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-3 h-9 text-xs font-medium no-underline transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-gray-500" />
             <span>Exporter CSV</span>
           </a>
           <button
             type="button"
             onClick={fetchReservations}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-semibold px-3 py-2 text-xs border-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#9A6B1E] hover:bg-[#825917] disabled:opacity-50 text-white font-semibold px-3.5 h-9 text-xs border-0 cursor-pointer transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Actualiser</span>
@@ -439,17 +439,17 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
-          { label: 'Total', value: stats.total, cls: 'text-white border-slate-800' },
-          { label: 'En attente', value: stats.pending, cls: 'text-amber-400 border-amber-500/20' },
-          { label: 'Confirmées', value: stats.confirmed, cls: 'text-emerald-400 border-emerald-500/20' },
-          { label: 'Annulées', value: stats.cancelled, cls: 'text-red-400 border-red-500/20' },
-          { label: 'Terminées', value: stats.completed, cls: 'text-sky-400 border-sky-500/20' },
+          { label: 'Total', value: stats.total, cls: 'text-gray-900 bg-white border-gray-200' },
+          { label: 'En attente', value: stats.pending, cls: 'text-amber-800 bg-amber-50/50 border-amber-200' },
+          { label: 'Confirmées', value: stats.confirmed, cls: 'text-emerald-800 bg-emerald-50/50 border-emerald-200' },
+          { label: 'Annulées', value: stats.cancelled, cls: 'text-red-800 bg-red-50/50 border-red-200' },
+          { label: 'Terminées', value: stats.completed, cls: 'text-sky-800 bg-sky-50/50 border-sky-200' },
         ].map((card) => (
           <div
             key={card.label}
-            className={`rounded-xl bg-slate-900 border ${card.cls} px-4 py-3`}
+            className={`rounded-xl border ${card.cls} p-4 shadow-xs`}
           >
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="text-[11px] font-semibold uppercase tracking-wider opacity-75">
               {card.label}
             </div>
             <div className="text-2xl font-bold mt-1" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -459,27 +459,27 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
         ))}
       </div>
 
-      {/* Server Notification Readiness Bar (Booleans only, never exposes secrets) */}
+      {/* Server Notification Readiness Bar */}
       {configStatus && (
-        <div className="rounded-xl bg-slate-900 border border-slate-800 px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-          <span className="text-slate-400 font-medium">État des canaux serveur :</span>
+        <div className="rounded-xl bg-white border border-gray-200 px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <span className="text-gray-500 font-medium">État des canaux serveur :</span>
           <span className="inline-flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                configStatus.mailConfigured ? 'bg-emerald-400' : 'bg-amber-400'
+                configStatus.mailConfigured ? 'bg-emerald-500' : 'bg-amber-500'
               }`}
             />
-            <span className="text-slate-300">
+            <span className="text-gray-700">
               Transport e-mail : {configStatus.mailConfigured ? 'Actif (SMTP/Resend)' : 'Boîte locale'}
             </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
               className={`w-2 h-2 rounded-full ${
-                configStatus.notificationEmailConfigured ? 'bg-emerald-400' : 'bg-slate-500'
+                configStatus.notificationEmailConfigured ? 'bg-emerald-500' : 'bg-gray-300'
               }`}
             />
-            <span className="text-slate-300">
+            <span className="text-gray-700">
               NOTIFICATIONEMAIL :{' '}
               {configStatus.notificationEmailConfigured ? 'Défini' : 'Fallback CMS/Admin'}
             </span>
@@ -488,15 +488,15 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
             <span
               className={`w-2 h-2 rounded-full ${
                 configStatus.whatsappProviderConfigured && configStatus.notificationNumberConfigured
-                  ? 'bg-emerald-400'
-                  : 'bg-red-400'
+                  ? 'bg-emerald-500'
+                  : 'bg-red-500'
               }`}
             />
-            <span className="text-slate-300">
+            <span className="text-gray-700">
               WhatsApp Cloud API :{' '}
               {configStatus.whatsappProviderConfigured && configStatus.notificationNumberConfigured
                 ? 'Configuré'
-                : 'Non configuré (aucun envoi simulé)'}
+                : 'Non configuré'}
             </span>
           </span>
         </div>
@@ -504,42 +504,42 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
       {/* WhatsApp Business Webhook Panel */}
       {webhookInfo && (
-        <div className="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
+        <div className="rounded-xl bg-white border border-gray-200 overflow-hidden shadow-xs">
           <button
             type="button"
             onClick={() => setWebhookOpen((v) => !v)}
-            className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left bg-slate-900 hover:bg-slate-800/60 border-0 cursor-pointer"
+            className="w-full px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-left bg-white hover:bg-gray-50 border-0 cursor-pointer"
           >
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200">
-              <Radio className="w-4 h-4 text-emerald-400" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-gray-900">
+              <Radio className="w-4 h-4 text-[#9A6B1E]" />
               <span>Webhook WhatsApp Business API (Meta Cloud API)</span>
-              <span className="text-[11px] font-normal text-slate-400">
+              <span className="text-[11px] font-normal text-gray-500">
                 · {webhookInfo.events.length} événement(s) reçu(s)
               </span>
             </span>
-            <span className="text-[11px] text-amber-400 font-medium">
+            <span className="text-[11px] text-[#9A6B1E] font-medium">
               {webhookOpen ? 'Masquer' : 'Afficher configuration & journal'}
             </span>
           </button>
 
           {webhookOpen && (
-            <div className="px-4 pb-4 pt-2 border-t border-slate-800 space-y-3 text-xs">
+            <div className="px-4 pb-4 pt-2 border-t border-gray-200 space-y-3 text-xs bg-gray-50/50">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div className="rounded-lg bg-slate-950 border border-slate-800 p-3 space-y-1.5">
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400">
+                <div className="rounded-lg bg-white border border-gray-200 p-3 space-y-1.5">
+                  <div className="text-[11px] uppercase tracking-wider text-gray-500 font-medium">
                     URL de rappel (Callback URL)
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-[11px] text-emerald-300 break-all bg-slate-900 px-2 py-1.5 rounded">
+                    <code className="flex-1 text-[11px] text-[#9A6B1E] break-all bg-gray-50 px-2 py-1.5 rounded border border-gray-200">
                       {webhookInfo.callbackUrl}
                     </code>
                     <button
                       type="button"
                       onClick={() => void copyToClipboard(webhookInfo.callbackUrl, 'url')}
-                      className="inline-flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
                     >
                       {copiedField === 'url' ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
@@ -548,19 +548,19 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                   </div>
                 </div>
 
-                <div className="rounded-lg bg-slate-950 border border-slate-800 p-3 space-y-1.5">
+                <div className="rounded-lg bg-white border border-gray-200 p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] uppercase tracking-wider text-slate-400">
+                    <span className="text-[11px] uppercase tracking-wider text-gray-500 font-medium">
                       Verify Token (Meta)
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[10px] text-gray-400">
                       {webhookInfo.appSecretConfigured
                         ? 'Signature HMAC SHA-256 active'
                         : 'WHATSAPP_APP_SECRET optionnel non défini'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 text-[11px] text-amber-300 break-all bg-slate-900 px-2 py-1.5 rounded">
+                    <code className="flex-1 text-[11px] text-[#9A6B1E] break-all bg-gray-50 px-2 py-1.5 rounded border border-gray-200">
                       {showVerifyToken
                         ? webhookInfo.verifyToken
                         : '••••••••••••••••••••••••••••••••'}
@@ -569,7 +569,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                       type="button"
                       onClick={() => setShowVerifyToken((s) => !s)}
                       aria-label={showVerifyToken ? 'Masquer le token' : 'Afficher le token'}
-                      className="inline-flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
                     >
                       {showVerifyToken ? (
                         <EyeOff className="w-3.5 h-3.5" />
@@ -580,10 +580,10 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                     <button
                       type="button"
                       onClick={() => void copyToClipboard(webhookInfo.verifyToken, 'token')}
-                      className="inline-flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1.5 text-[11px] border-0 cursor-pointer shrink-0"
                     >
                       {copiedField === 'token' ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
@@ -594,15 +594,15 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               </div>
 
               {webhookInfo.subscribedFields.length > 0 && (
-                <div className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 space-y-1.5">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                <div className="rounded-lg bg-white border border-gray-200 px-3 py-2 space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-wider text-gray-500 font-medium">
                     Champs Meta pris en charge ({webhookInfo.subscribedFields.length})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {webhookInfo.subscribedFields.map((fieldName) => (
                       <code
                         key={fieldName}
-                        className="rounded bg-slate-900 border border-slate-800 px-2 py-0.5 text-[10px] text-emerald-300"
+                        className="rounded bg-gray-50 border border-gray-200 px-2 py-0.5 text-[10px] text-[#9A6B1E]"
                       >
                         {fieldName}
                       </code>
@@ -611,14 +611,14 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-slate-300">
-                  Derniers événements WhatsApp reçus (messages, appels, modèles, compte, sécurité)
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-semibold text-gray-700">
+                  Derniers événements WhatsApp reçus
                 </span>
                 <button
                   type="button"
                   onClick={() => void fetchWebhookInfo()}
-                  className="inline-flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 text-[11px] border-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 text-[11px] border-0 cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Actualiser webhook</span>
@@ -626,22 +626,21 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               </div>
 
               {webhookInfo.events.length === 0 ? (
-                <div className="rounded-lg bg-slate-950 border border-slate-800/80 px-3 py-2.5 text-[11px] text-slate-400">
+                <div className="rounded-lg bg-white border border-gray-200 px-3 py-2.5 text-[11px] text-gray-500">
                   Aucun événement WhatsApp reçu pour le moment. Une fois configuré dans Meta Developers,
-                  les statuts, messages, appels, alertes compte, modèles, qualité numéro et événements de
-                  sécurité apparaîtront ici.
+                  les messages et statuts apparaîtront ici.
                 </div>
               ) : (
                 <div className="max-h-56 overflow-y-auto space-y-1.5">
                   {webhookInfo.events.slice(0, 20).map((ev) => {
                     const sevColor =
                       ev.severity === 'critical'
-                        ? 'text-red-300'
+                        ? 'text-red-600'
                         : ev.severity === 'warning'
-                        ? 'text-amber-300'
+                        ? 'text-amber-600'
                         : ev.severity === 'success'
-                        ? 'text-emerald-300'
-                        : 'text-slate-200';
+                        ? 'text-emerald-600'
+                        : 'text-gray-700';
                     const title =
                       ev.kind === 'status'
                         ? `Statut message : ${ev.status || '—'}`
@@ -649,48 +648,30 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                         ? `Message (${ev.messageType || 'text'})${
                             ev.profileName ? ` de ${ev.profileName}` : ''
                           }`
-                        : ev.kind === 'call'
-                        ? `Appel WhatsApp${ev.profileName ? ` · ${ev.profileName}` : ''}${
-                            ev.eventName ? ` · ${ev.eventName}` : ''
-                          }`
-                        : ev.kind === 'template_status'
-                        ? `Statut modèle : ${ev.templateName || '—'} (${ev.eventName || '—'})`
-                        : ev.kind === 'template_quality'
-                        ? `Qualité modèle : ${ev.templateName || '—'} (${ev.eventName || '—'})`
-                        : ev.kind === 'phone_name'
-                        ? `Nom vérifié numéro : ${ev.eventName || '—'}`
-                        : ev.kind === 'phone_quality'
-                        ? `Qualité numéro : ${ev.eventName || '—'}`
-                        : ev.kind === 'account_alert'
-                        ? `Alerte compte : ${ev.eventName || '—'}`
-                        : ev.kind === 'account_review'
-                        ? `Examen compte : ${ev.eventName || '—'}`
-                        : ev.kind === 'account_update'
-                        ? `Mise à jour compte : ${ev.eventName || '—'}`
-                        : `Sécurité WhatsApp : ${ev.eventName || '—'}`;
+                        : `Événement : ${ev.eventName || ev.kind}`;
 
                     return (
                       <div
                         key={ev.id}
-                        className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                        className="rounded-lg bg-white border border-gray-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]"
                       >
                         <div className="space-y-0.5 min-w-0 flex-1">
                           <div className={`${sevColor} font-medium flex flex-wrap items-center gap-1.5`}>
                             <span>{title}</span>
                             {ev.field && (
-                              <code className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-400">
+                              <code className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">
                                 {ev.field}
                               </code>
                             )}
                             {ev.reservationNumber ? ` · Réf ${ev.reservationNumber}` : ''}
                           </div>
                           {(ev.details || ev.errorDetails || ev.preview) && (
-                            <div className="text-slate-400 truncate max-w-2xl">
+                            <div className="text-gray-500 truncate max-w-2xl">
                               {ev.errorDetails || ev.details || ev.preview}
                             </div>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500 shrink-0">
+                        <div className="text-[10px] text-gray-400 shrink-0">
                           {formatDateTimeFr(ev.receivedAt)}
                         </div>
                       </div>
@@ -704,14 +685,14 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
       )}
 
       {/* Search & Filters */}
-      <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-          <Filter className="w-3.5 h-3.5 text-amber-400" />
+      <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-3 shadow-xs">
+        <div className="flex items-center gap-2 text-xs font-semibold text-gray-900">
+          <Filter className="w-3.5 h-3.5 text-[#9A6B1E]" />
           <span>Recherche &amp; Filtres</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="lg:col-span-2 relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={q}
@@ -786,11 +767,11 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
       </div>
 
       {/* Reservations Table */}
-      <div className="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
+      <div className="rounded-xl bg-white border border-gray-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-950/70 border-b border-slate-800 text-slate-400">
+              <tr className="bg-gray-50 border-b border-gray-200 text-gray-500 uppercase text-[10px] tracking-wider">
                 <th className="py-3 px-3 font-semibold">Référence</th>
                 <th className="py-3 px-3 font-semibold">Client</th>
                 <th className="py-3 px-3 font-semibold">Téléphone</th>
@@ -805,17 +786,17 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                 <th className="py-3 px-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/70">
+            <tbody className="divide-y divide-gray-100">
               {loading && reservations.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400">
+                  <td colSpan={12} className="py-12 text-center text-gray-500">
                     <Loader2 className="w-5 h-5 animate-spin inline-block mr-2" />
                     Chargement des réservations...
                   </td>
                 </tr>
               ) : reservations.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-400">
+                  <td colSpan={12} className="py-12 text-center text-gray-500">
                     Aucune réservation trouvée pour ces critères.
                   </td>
                 </tr>
@@ -824,43 +805,43 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                   const badge = statusBadge(item.status);
                   const canSendOfficial = item.status === 'confirmed' || item.status === 'completed';
                   return (
-                    <tr key={item.reservationNumber} className="hover:bg-slate-800/35">
-                      <td className="py-3 px-3 font-semibold text-amber-400 whitespace-nowrap">
+                    <tr key={item.reservationNumber} className="hover:bg-gray-50/80 transition-colors">
+                      <td className="py-3 px-3 font-semibold text-[#9A6B1E] whitespace-nowrap">
                         {item.reservationNumber}
                       </td>
-                      <td className="py-3 px-3 text-white font-medium whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-900 font-medium whitespace-nowrap">
                         {item.customer?.name || '—'}
                       </td>
-                      <td className="py-3 px-3 text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-600 whitespace-nowrap">
                         {item.customer?.phone || '—'}
                       </td>
-                      <td className="py-3 px-3 text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-600 whitespace-nowrap">
                         {item.customer?.email || '—'}
                       </td>
-                      <td className="py-3 px-3 text-slate-300 min-w-[170px]">
+                      <td className="py-3 px-3 text-gray-600 min-w-[170px]">
                         {summarizeAccommodation(item)}
                       </td>
-                      <td className="py-3 px-3 text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-600 whitespace-nowrap">
                         {formatDateTimeFr(item.arrival)}
                       </td>
-                      <td className="py-3 px-3 text-slate-300 whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-600 whitespace-nowrap">
                         {formatDateTimeFr(item.departure)}
                       </td>
-                      <td className="py-3 px-3 text-center text-slate-200">{item.nights}</td>
-                      <td className="py-3 px-3 text-right font-semibold text-white whitespace-nowrap">
+                      <td className="py-3 px-3 text-center text-gray-700 font-medium">{item.nights}</td>
+                      <td className="py-3 px-3 text-right font-semibold text-gray-900 whitespace-nowrap">
                         {formatXof(item.total)}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold ${badge.cls}`}
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${badge.cls}`}
                         >
                           {badge.label}
                         </span>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
+                        <div className="text-[10px] text-gray-400 mt-0.5">
                           {paymentLabel(item.paymentStatus)}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-slate-400 whitespace-nowrap">
+                      <td className="py-3 px-3 text-gray-500 whitespace-nowrap">
                         {formatDateTimeFr(item.createdAt)}
                       </td>
                       <td className="py-3 px-3 text-right whitespace-nowrap">
@@ -869,7 +850,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                             type="button"
                             onClick={() => openDetails(item)}
                             title="Consulter"
-                            className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border-0 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border-0 cursor-pointer transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -886,7 +867,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                               }
                               disabled={busyKey === `${item.reservationNumber}:validate`}
                               title="Valider la réservation"
-                              className="p-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border-0 cursor-pointer"
+                              className="p-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-0 cursor-pointer transition-colors"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                             </button>
@@ -904,7 +885,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                               }
                               disabled={busyKey === `${item.reservationNumber}:complete`}
                               title="Marquer séjour terminé"
-                              className="p-1.5 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border-0 cursor-pointer"
+                              className="p-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 border-0 cursor-pointer transition-colors"
                             >
                               <ShieldCheck className="w-3.5 h-3.5" />
                             </button>
@@ -918,7 +899,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                                 setCancelReason('');
                               }}
                               title="Annuler (avec motif)"
-                              className="p-1.5 rounded bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border-0 cursor-pointer"
+                              className="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border-0 cursor-pointer transition-colors"
                             >
                               <XCircle className="w-3.5 h-3.5" />
                             </button>
@@ -929,7 +910,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                               item.reservationNumber
                             )}/pdf/`}
                             title="Exporter PDF"
-                            className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 inline-flex items-center"
+                            className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-[#9A6B1E] inline-flex items-center transition-colors"
                           >
                             <FileText className="w-3.5 h-3.5" />
                           </a>
@@ -943,7 +924,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                                 ? 'Envoyer PDF officiel par e-mail au client'
                                 : 'Validez la réservation avant envoi officiel par e-mail'
                             }
-                            className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-blue-300 border-0 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-30 text-blue-700 border-0 cursor-pointer transition-colors"
                           >
                             <Mail className="w-3.5 h-3.5" />
                           </button>
@@ -959,7 +940,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                                 ? 'Envoyer confirmation via WhatsApp Cloud API'
                                 : 'Validez la réservation avant envoi WhatsApp'
                             }
-                            className="p-1.5 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-emerald-300 border-0 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-30 text-emerald-700 border-0 cursor-pointer transition-colors"
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
                           </button>
@@ -968,7 +949,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                             type="button"
                             onClick={() => setDeleteTarget(item)}
                             title="Supprimer"
-                            className="p-1.5 rounded bg-red-500/15 hover:bg-red-500/30 text-red-400 border-0 cursor-pointer"
+                            className="p-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 border-0 cursor-pointer transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -983,7 +964,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
         </div>
 
         {/* Pagination */}
-        <div className="px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="px-4 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 bg-gray-50/50">
           <span>
             {totalCount} réservation(s) · Page {page} / {totalPages}
           </span>
@@ -992,7 +973,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 text-gray-700 border-0 cursor-pointer font-medium shadow-xs"
             >
               Précédent
             </button>
@@ -1000,7 +981,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               type="button"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 text-gray-700 border-0 cursor-pointer font-medium shadow-xs"
             >
               Suivant
             </button>
@@ -1010,22 +991,22 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
       {/* Recent Audit Log Preview */}
       {auditLogs.length > 0 && (
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-            <Clock className="w-3.5 h-3.5 text-amber-400" />
+        <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-2 shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-semibold text-gray-900">
+            <Clock className="w-3.5 h-3.5 text-[#9A6B1E]" />
             <span>Journal d&apos;activité récent</span>
           </div>
           <div className="space-y-1.5 max-h-48 overflow-y-auto text-xs">
             {auditLogs.slice(0, 10).map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap justify-between gap-2 py-1.5 px-2.5 rounded bg-slate-950/60 border border-slate-800/60"
+                className="flex flex-wrap justify-between gap-2 py-2 px-3 rounded-lg bg-gray-50 border border-gray-200"
               >
                 <div>
-                  <span className="font-semibold text-amber-400">{log.reservationNumber}</span>{' '}
-                  <span className="text-slate-300">— {log.details || log.action}</span>
+                  <span className="font-semibold text-[#9A6B1E]">{log.reservationNumber}</span>{' '}
+                  <span className="text-gray-700">— {log.details || log.action}</span>
                 </div>
-                <div className="text-slate-500">
+                <div className="text-gray-400">
                   {log.actorEmail} · {formatDateTimeFr(log.createdAt)}
                 </div>
               </div>
@@ -1036,54 +1017,54 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
       {/* Detail Inspection Modal */}
       {selectedReservation && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[90vh] bg-slate-900 border border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl max-h-[90vh] bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden shadow-xl">
+            <div className="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-base font-semibold text-white m-0">
+                <h3 className="text-base font-semibold text-gray-900 m-0">
                   Réservation {selectedReservation.reservationNumber}
                 </h3>
-                <p className="text-xs text-slate-400 m-0">
+                <p className="text-xs text-gray-500 m-0">
                   Créée le {formatDateTimeFr(selectedReservation.createdAt)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedReservation(null)}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white border-0 cursor-pointer"
+                className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs bg-gray-50/50">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-1.5">
-                  <div className="text-amber-400 font-semibold uppercase text-[11px]">
+                <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-1.5 shadow-xs">
+                  <div className="text-[#9A6B1E] font-semibold uppercase text-[11px]">
                     Coordonnées client
                   </div>
-                  <div className="text-white font-semibold">{selectedReservation.customer?.name}</div>
-                  <div className="text-slate-300">{selectedReservation.customer?.email}</div>
-                  <div className="text-slate-300">
+                  <div className="text-gray-900 font-semibold">{selectedReservation.customer?.name}</div>
+                  <div className="text-gray-600">{selectedReservation.customer?.email}</div>
+                  <div className="text-gray-600">
                     {selectedReservation.customer?.phone}{' '}
                     {selectedReservation.customer?.whatsapp ? '(WhatsApp)' : ''}
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-1.5">
-                  <div className="text-amber-400 font-semibold uppercase text-[11px]">
+                <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-1.5 shadow-xs">
+                  <div className="text-[#9A6B1E] font-semibold uppercase text-[11px]">
                     Séjour &amp; Statuts
                   </div>
-                  <div className="text-slate-200">
+                  <div className="text-gray-700">
                     Arrivée : {formatDateTimeFr(selectedReservation.arrival)}
                   </div>
-                  <div className="text-slate-200">
+                  <div className="text-gray-700">
                     Départ : {formatDateTimeFr(selectedReservation.departure)}
                   </div>
-                  <div className="text-white font-semibold">
+                  <div className="text-gray-900 font-semibold">
                     Total : {formatXof(selectedReservation.total)} ({selectedReservation.nights} nuit(s))
                   </div>
                   <div className="pt-1 flex items-center gap-2">
-                    <span className="text-slate-400">Paiement :</span>
+                    <span className="text-gray-500">Paiement :</span>
                     <select
                       aria-label="Statut de paiement"
                       value={selectedReservation.paymentStatus || 'unpaid'}
@@ -1097,7 +1078,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                           'Statut de paiement mis à jour.'
                         )
                       }
-                      className="rounded bg-slate-900 border border-slate-700 text-slate-100 px-2 py-1 text-xs"
+                      className="rounded-lg bg-white border border-gray-200 text-gray-900 px-2.5 py-1 text-xs"
                     >
                       <option value="unpaid">Non réglée</option>
                       <option value="partial">Acompte réglé</option>
@@ -1108,114 +1089,52 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               </div>
 
               {selectedReservation.cancellationReason && (
-                <div className="rounded-xl bg-red-950/50 border border-red-500/30 p-3 text-red-200">
+                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-red-800">
                   <strong>Motif d&apos;annulation :</strong> {selectedReservation.cancellationReason}
                 </div>
               )}
 
-              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2">
-                <div className="text-amber-400 font-semibold uppercase text-[11px]">
+              <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-2 shadow-xs">
+                <div className="text-[#9A6B1E] font-semibold uppercase text-[11px]">
                   Chambres &amp; Extras
                 </div>
-                <div className="text-slate-200">{summarizeAccommodation(selectedReservation)}</div>
-                {Array.isArray(selectedReservation.extras) &&
-                selectedReservation.extras.length > 0 ? (
-                  <ul className="m-0 pl-4 text-slate-300 space-y-0.5">
-                    {selectedReservation.extras.map((ex, i) => (
-                      <li key={i}>
-                        {ex.name} —{' '}
-                        {ex.unitPrice === 0 && !ex.paidOnSite
-                          ? 'Inclus suite'
-                          : `${ex.qty} pers. (sur place)`}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="text-slate-500">Aucun extra sélectionné.</div>
-                )}
-              </div>
-
-              {/* Notifications status */}
-              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2">
-                <div className="text-amber-400 font-semibold uppercase text-[11px]">
-                  Suivi des notifications
-                </div>
-                <div className="text-slate-300">
-                  E-mail :{' '}
-                  {selectedReservation.emailReceipt?.userSent
-                    ? `Client envoyé (${selectedReservation.emailReceipt.mode})`
-                    : 'Non envoyé / inconnu'}{' '}
-                  ·{' '}
-                  {selectedReservation.emailReceipt?.adminSent
-                    ? `Responsable notifié (${selectedReservation.emailReceipt.adminEmail})`
-                    : 'Responsable non notifié'}
-                </div>
-                <div className="text-slate-300">
-                  WhatsApp responsable :{' '}
-                  {selectedReservation.whatsappNotification?.sent
-                    ? `Confirmé (${selectedReservation.whatsappNotification.messageId})`
-                    : `Non envoyé — ${selectedReservation.whatsappNotification?.error || 'Non configuré'}`}
-                </div>
-              </div>
-
-              {/* Audit logs */}
-              <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-4 space-y-2">
-                <div className="text-amber-400 font-semibold uppercase text-[11px]">
-                  Historique d&apos;audit
-                </div>
-                {detailLoading ? (
-                  <div className="text-slate-400">Chargement de l&apos;historique...</div>
-                ) : selectedAuditLogs.length === 0 ? (
-                  <div className="text-slate-500">Aucune trace enregistrée.</div>
-                ) : (
-                  <div className="space-y-1">
-                    {selectedAuditLogs.map((log) => (
-                      <div key={log.id} className="text-slate-300 flex justify-between gap-2">
-                        <span>{log.details || log.action}</span>
-                        <span className="text-slate-500 shrink-0">
-                          {log.actorEmail} · {formatDateTimeFr(log.createdAt)}
-                        </span>
-                      </div>
-                    ))}
+                <div className="text-gray-700">{summarizeAccommodation(selectedReservation)}</div>
+                {(selectedReservation as any).specialRequests && (
+                  <div className="text-gray-600 text-xs mt-1">
+                    <strong>Demandes spéciales :</strong> {(selectedReservation as any).specialRequests}
                   </div>
                 )}
               </div>
+
+              {selectedAuditLogs.length > 0 && (
+                <div className="rounded-xl bg-white border border-gray-200 p-4 space-y-2 shadow-xs">
+                  <div className="text-[#9A6B1E] font-semibold uppercase text-[11px]">
+                    Historique d&apos;audit pour cette réservation
+                  </div>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {selectedAuditLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex justify-between gap-2 text-[11px] py-1 px-2 rounded bg-gray-50 border border-gray-100"
+                      >
+                        <span className="text-gray-700">{log.details || log.action}</span>
+                        <span className="text-gray-400">{formatDateTimeFr(log.createdAt)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-800 flex flex-wrap justify-between gap-2 bg-slate-950/40">
-              <div className="flex flex-wrap gap-2">
-                {selectedReservation.status === 'pending' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handlePatchAction(
-                        selectedReservation.reservationNumber,
-                        { action: 'validate' },
-                        `Réservation ${selectedReservation.reservationNumber} validée.`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-semibold border-0 cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Valider
-                  </button>
-                )}
-                <a
-                  href={`/api/admin/reservations/${encodeURIComponent(
-                    selectedReservation.reservationNumber
-                  )}/pdf/`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 text-xs font-semibold no-underline"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  Exporter PDF
-                </a>
+            <div className="px-5 py-3 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+              <div className="flex flex-wrap items-center gap-2">
                 {(selectedReservation.status === 'confirmed' ||
                   selectedReservation.status === 'completed') && (
                   <>
                     <button
                       type="button"
                       onClick={() => handleSendPdfOrWhatsApp(selectedReservation, 'email')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 px-3 py-1.5 text-xs font-medium border-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-blue-700 px-3 py-1.5 text-xs font-medium border-0 cursor-pointer"
                     >
                       <Mail className="w-3.5 h-3.5" />
                       Envoyer PDF par e-mail
@@ -1223,7 +1142,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                     <button
                       type="button"
                       onClick={() => handleSendPdfOrWhatsApp(selectedReservation, 'whatsapp')}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 px-3 py-1.5 text-xs font-medium border-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-emerald-700 px-3 py-1.5 text-xs font-medium border-0 cursor-pointer"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       Envoyer par WhatsApp
@@ -1234,7 +1153,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               <button
                 type="button"
                 onClick={() => setSelectedReservation(null)}
-                className="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 text-xs border-0 cursor-pointer"
+                className="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-3 py-1.5 text-xs font-medium border-0 cursor-pointer"
               >
                 Fermer
               </button>
@@ -1245,12 +1164,12 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
       {/* Cancel Reason Modal */}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
-            <h3 className="text-base font-semibold text-white m-0">
+        <div className="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-xl p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-semibold text-gray-900 m-0">
               Annuler la réservation {cancelTarget.reservationNumber} ?
             </h3>
-            <p className="text-xs text-slate-300 m-0">
+            <p className="text-xs text-gray-600 m-0">
               Client : <strong>{cancelTarget.customer?.name}</strong>. Veuillez saisir un motif
               explicite d&apos;annulation (obligatoire).
             </p>
@@ -1265,9 +1184,9 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 text-xs border-0 cursor-pointer"
+                className="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-3.5 py-2 text-xs font-medium border-0 cursor-pointer"
               >
-                Fermer
+                Annuler
               </button>
               <button
                 type="button"
@@ -1294,12 +1213,12 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
 
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl">
-            <h3 className="text-base font-semibold text-white m-0">
+        <div className="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white border border-gray-200 rounded-xl p-6 space-y-4 shadow-xl">
+            <h3 className="text-base font-semibold text-gray-900 m-0">
               Supprimer définitivement {deleteTarget.reservationNumber} ?
             </h3>
-            <p className="text-xs text-slate-300 m-0">
+            <p className="text-xs text-gray-600 m-0">
               Cette action est irréversible et retirera la réservation de{' '}
               <strong>{deleteTarget.customer?.name}</strong> du registre. Une trace d&apos;audit sera
               conservée.
@@ -1308,7 +1227,7 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-2 text-xs border-0 cursor-pointer"
+                className="rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 px-3.5 py-2 text-xs font-medium border-0 cursor-pointer"
               >
                 Annuler
               </button>
