@@ -7,14 +7,23 @@ import type { NextRequest } from 'next/server';
 export const ADMIN_COOKIE_NAME = 'lepays_admin_session';
 
 export function getAdminCookieConfig(req: NextRequest) {
-  const proto = req.headers.get('x-forwarded-proto') || '';
-  const origin = req.headers.get('origin') || '';
-  const referer = req.headers.get('referer') || '';
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').toLowerCase();
+  const proto = (req.headers.get('x-forwarded-proto') || '').toLowerCase();
+  const origin = (req.headers.get('origin') || '').toLowerCase();
+  const referer = (req.headers.get('referer') || '').toLowerCase();
+
+  const isLocalHost =
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:');
+
   const isHttps =
     proto.includes('https') ||
     origin.startsWith('https://') ||
     referer.startsWith('https://') ||
-    req.url.startsWith('https://');
+    req.url.startsWith('https://') ||
+    (!isLocalHost && process.env.NODE_ENV === 'production');
 
   return {
     httpOnly: true,

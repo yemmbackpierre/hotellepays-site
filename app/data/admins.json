@@ -1,10 +1,18 @@
 [
   {
-    "email": "admin@hotellepays.com",
-    "phone": "+221 77 698 63 82",
-    "password": "LePaysAdmin2026!",
-    "name": "Administrateur Hôtel Le Pays",
+    "email": "yemmbackpierre@gmail.com",
+    "phone": "+221 77 626 13 78",
+    "password": "rooter!",
+    "name": "Pierre",
     "role": "superadmin",
-    "api_key": "ssdsdff"
+    "api_key": "GfD53rfJY44vx8l7YHq0HcOEd511BzVe"
+  },
+  {
+    "email": "onojames@yahoo.fr",
+    "phone": "+221 77 698 63 82",
+    "password": "Lesfemmes",
+    "name": "Luc Administrateur",
+    "role": "superadmin",
+    "api_key": "5HWqGnl6tU65d2K2E4oU5hFcm7IDgtP4"
   }
 ]

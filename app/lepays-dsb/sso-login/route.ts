@@ -3,6 +3,7 @@ import {
   ADMIN_COOKIE_NAME,
   createSessionToken,
   findAdminProfileByEmail,
+  getAdminCookieConfig,
 } from '@/app/lib/adminAuth';
 import {
   applyIframeCspHeaders,
@@ -116,11 +117,7 @@ export async function GET(req: NextRequest) {
   res.cookies.set({
     name: ADMIN_COOKIE_NAME,
     value: sessionToken,
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    partitioned: true,
-    path: '/',
+    ...getAdminCookieConfig(req),
     maxAge: 60 * 60 * 24 * 7,
   });
 

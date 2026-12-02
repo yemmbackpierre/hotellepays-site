@@ -66,7 +66,8 @@ export function getAllowedDolibarrOrigins(): string[] {
   const origins = new Set<string>();
   for (const token of tokens) {
     try {
-      const parsed = new URL(token);
+      const normalizedToken = /^https?:\/\//i.test(token) ? token : `https://${token}`;
+      const parsed = new URL(normalizedToken);
       const isHttps = parsed.protocol === 'https:';
       const isLocalLoopback =
         parsed.protocol === 'http:' &&
@@ -197,13 +198,15 @@ function pruneExpired(store: SsoStoreData, now: number): boolean {
 
 export async function registerSsoTicket(params: {
   ticket: string;
-  nonce: string;
+  nonce?: string;
   user: SsoUserProfile;
   dolibarrUserId: string;
   dolibarrLogin: string;
 }): Promise<{ ok: true } | { ok: false; reason: 'replayed_nonce' | 'duplicate_ticket' }> {
   const normalizedTicket = params.ticket.trim().toLowerCase();
-  const normalizedNonce = params.nonce.trim();
+  const normalizedNonce = params.nonce?.trim()
+    ? `n:${params.nonce.trim()}`
+    : `t:${normalizedTicket}`;
 
   return enqueueSsoStoreOp(async () => {
     const now = Date.now();

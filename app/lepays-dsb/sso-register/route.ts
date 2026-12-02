@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { findSsoAuthorizedAdmin } from '@/app/lib/adminAuth';
+import {
+  findAdminProfileByEmail,
+  findSsoAuthorizedAdmin,
+} from '@/app/lib/adminAuth';
 import {
   getSsoSecret,
   isValidHexTicket,
@@ -13,13 +16,14 @@ export const dynamic = 'force-dynamic';
 
 interface SsoRegisterPayload {
   ticket: unknown;
-  user_id: unknown;
+  user_id?: unknown;
   login: unknown;
-  email: unknown;
-  api_key: unknown;
-  api_digest: unknown;
+  email?: unknown;
+  fullname?: unknown;
+  api_key?: unknown;
+  api_digest?: unknown;
   timestamp: unknown;
-  nonce: unknown;
+  nonce?: unknown;
 }
 
 export async function POST(req: NextRequest) {
@@ -65,19 +69,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userId =
-    typeof payload.user_id === 'string'
-      ? payload.user_id.trim()
-      : typeof payload.user_id === 'number' && Number.isFinite(payload.user_id)
-      ? String(payload.user_id)
-      : '';
-
-  const login = typeof payload.login === 'string' ? payload.login.trim() : '';
-  const email = typeof payload.email === 'string' ? payload.email.trim() : '';
-  const apiKey = typeof payload.api_key === 'string' ? payload.api_key.trim() : '';
-  const apiDigest = typeof payload.api_digest === 'string' ? payload.api_digest.trim() : '';
-  const nonce = typeof payload.nonce === 'string' ? payload.nonce.trim() : '';
-
   const timestampSec =
     typeof payload.timestamp === 'number'
       ? payload.timestamp
@@ -85,21 +76,9 @@ export async function POST(req: NextRequest) {
       ? Number(payload.timestamp)
       : NaN;
 
-  if (
-    !userId ||
-    !login ||
-    !email ||
-    !email.includes('@') ||
-    !apiKey ||
-    !/^[a-f0-9]{64}$/i.test(apiDigest) ||
-    !nonce ||
-    nonce.length < 8 ||
-    nonce.length > 128 ||
-    /\s/.test(nonce) ||
-    !Number.isFinite(timestampSec)
-  ) {
+  if (!Number.isFinite(timestampSec)) {
     return NextResponse.json(
-      { ok: false, error: 'Champs obligatoires manquants ou invalides.' },
+      { ok: false, error: 'Paramètre timestamp manquant ou invalide.' },
       { status: 400 }
     );
   }
@@ -112,18 +91,96 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (!verifyDolibarrApiDigest(userId, apiKey, apiDigest, secret)) {
+  const login = typeof payload.login === 'string' ? payload.login.trim() : '';
+  const email = typeof payload.email === 'string' ? payload.email.trim() : '';
+
+  const hasApiKeyFields =
+    payload.user_id !== undefined ||
+    payload.api_key !== undefined ||
+    payload.api_digest !== undefined ||
+    payload.nonce !== undefined;
+
+  if (hasApiKeyFields) {
+    // Mode complet avec api_key + api_digest + nonce (rm_request_sso_ticket_with_apikey)
+    const userId =
+      typeof payload.user_id === 'string'
+        ? payload.user_id.trim()
+        : typeof payload.user_id === 'number' && Number.isFinite(payload.user_id)
+        ? String(payload.user_id)
+        : '';
+    const apiKey = typeof payload.api_key === 'string' ? payload.api_key.trim() : '';
+    const apiDigest = typeof payload.api_digest === 'string' ? payload.api_digest.trim() : '';
+    const nonce = typeof payload.nonce === 'string' ? payload.nonce.trim() : '';
+
+    if (
+      !userId ||
+      !login ||
+      (email && !email.includes('@')) ||
+      !apiKey ||
+      !/^[a-f0-9]{64}$/i.test(apiDigest) ||
+      !nonce ||
+      nonce.length < 8 ||
+      nonce.length > 128 ||
+      /\s/.test(nonce)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: 'Champs obligatoires manquants ou invalides.' },
+        { status: 400 }
+      );
+    }
+
+    if (!verifyDolibarrApiDigest(userId, apiKey, apiDigest, secret)) {
+      return NextResponse.json(
+        { ok: false, error: 'Empreinte api_digest invalide.' },
+        { status: 401 }
+      );
+    }
+
+    const adminUser = await findSsoAuthorizedAdmin({
+      apiKey,
+      ...(email ? { email } : {}),
+    });
+
+    if (!adminUser) {
+      return NextResponse.json(
+        { ok: false, error: 'Utilisateur introuvable ou rôle non autorisé pour /lepays-dsb.' },
+        { status: 403 }
+      );
+    }
+
+    const registered = await registerSsoTicket({
+      ticket: payload.ticket,
+      nonce,
+      user: adminUser,
+      dolibarrUserId: userId,
+      dolibarrLogin: login,
+    });
+
+    if (!registered.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            registered.reason === 'replayed_nonce'
+              ? 'Nonce déjà utilisé (rejeu détecté).'
+              : 'Ticket déjà enregistré.',
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({ ok: true }, { status: 200 });
+  }
+
+  // Mode signé standard Dolibarr (rm_request_sso_ticket : ticket + login + email + timestamp)
+  if (!login || !email || !email.includes('@')) {
     return NextResponse.json(
-      { ok: false, error: 'Empreinte api_digest invalide.' },
-      { status: 401 }
+      { ok: false, error: 'Champs login et email obligatoires.' },
+      { status: 400 }
     );
   }
 
-  const adminUser = await findSsoAuthorizedAdmin({
-    apiKey,
-    email,
-  });
-
+  const adminUser = await findAdminProfileByEmail(email);
   if (!adminUser) {
     return NextResponse.json(
       { ok: false, error: 'Utilisateur introuvable ou rôle non autorisé pour /lepays-dsb.' },
@@ -133,9 +190,8 @@ export async function POST(req: NextRequest) {
 
   const registered = await registerSsoTicket({
     ticket: payload.ticket,
-    nonce,
     user: adminUser,
-    dolibarrUserId: userId,
+    dolibarrUserId: login,
     dolibarrLogin: login,
   });
 
@@ -145,7 +201,7 @@ export async function POST(req: NextRequest) {
         ok: false,
         error:
           registered.reason === 'replayed_nonce'
-            ? 'Nonce déjà utilisé (rejeu détecté).'
+            ? 'Ticket déjà utilisé (rejeu détecté).'
             : 'Ticket déjà enregistré.',
       },
       { status: 409 }
