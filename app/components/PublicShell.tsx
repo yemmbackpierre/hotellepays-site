@@ -25,6 +25,21 @@ export default function PublicShell({
 
   return (
     <>
+      <link href="/assets/css/bootstrap.min.css" rel="stylesheet" precedence="default" />
+      <link href="/assets/css/flatpickr.min.css" rel="stylesheet" precedence="default" />
+      <link href="/assets/css/style.css" rel="stylesheet" precedence="default" />
+      <link rel="stylesheet" type="text/css" href="/assets/css/slick-theme.css" precedence="default" />
+      <link rel="stylesheet" type="text/css" href="/assets/css/slick.css" precedence="default" />
+      <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"
+        precedence="default"
+      />
+      <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
+        precedence="default"
+      />
       <div className="page-wrapper">
         {header}
         {children}

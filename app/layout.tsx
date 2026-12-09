@@ -90,13 +90,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <html lang="fr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
         <head>
             <link rel="sitemap" type="application/xml" title="Sitemap" href={siteUrl + '/sitemap.xml'}/>
-            <link href="/assets/css/bootstrap.min.css" rel="stylesheet"/>
-            <link href="/assets/css/flatpickr.min.css" rel="stylesheet"/>
-            <link href="/assets/css/style.css" rel="stylesheet"/>
-            <link rel="stylesheet" type="text/css" href="/assets/css/slick-theme.css"/>
-            <link rel="stylesheet" type="text/css" href="/assets/css/slick.css"/>
-            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"/>
-            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"/>
         </head>
         <body suppressHydrationWarning>
         <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd)}}/>
