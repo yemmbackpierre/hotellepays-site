@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
+import type { NextRequest } from 'next/server';
 
 export const SSO_TICKET_TTL_MS = 45_000;
 export const SSO_TIMESTAMP_TOLERANCE_SEC = 30;
@@ -82,16 +83,45 @@ export function getAllowedDolibarrOrigins(): string[] {
   return Array.from(origins);
 }
 
-export function buildIframeCspHeader(): string | null {
-  const origins = getAllowedDolibarrOrigins();
-  if (origins.length === 0) {
-    return null;
-  }
-  return `frame-ancestors 'self' ${origins.join(' ')};`;
+function isPreviewOrLocalHost(req?: NextRequest): boolean {
+  if (!req) return false;
+  const rawHost =
+    req.headers.get('x-forwarded-host') ||
+    req.headers.get('host') ||
+    req.nextUrl.hostname ||
+    '';
+  const hostname = rawHost.split(',')[0].trim().split(':')[0].toLowerCase();
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.run.app')
+  );
 }
 
-export function applyIframeCspHeaders(headers: Headers): void {
-  const csp = buildIframeCspHeader();
+export function buildIframeCspHeader(req?: NextRequest): string | null {
+  const origins = getAllowedDolibarrOrigins();
+  const isPreview = isPreviewOrLocalHost(req);
+
+  if (!isPreview && origins.length === 0) {
+    return null;
+  }
+
+  const ancestors = new Set<string>(["'self'"]);
+  for (const origin of origins) {
+    ancestors.add(origin);
+  }
+  if (isPreview) {
+    ancestors.add('https://aistudio.google.com');
+    ancestors.add('https://*.google.com');
+    ancestors.add('https://*.googleusercontent.com');
+    ancestors.add('https://*.usercontent.goog');
+  }
+
+  return `frame-ancestors ${Array.from(ancestors).join(' ')};`;
+}
+
+export function applyIframeCspHeaders(headers: Headers, req?: NextRequest): void {
+  const csp = buildIframeCspHeader(req);
   if (csp) {
     headers.set('Content-Security-Policy', csp);
   }

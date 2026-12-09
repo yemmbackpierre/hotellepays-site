@@ -8,6 +8,67 @@ interface Props {
     post: BlogPost;
 }
 
+const MONTHS_SHORT_FR = [
+    "janv.",
+    "févr.",
+    "mars",
+    "avr.",
+    "mai",
+    "juin",
+    "juil.",
+    "août",
+    "sept.",
+    "oct.",
+    "nov.",
+    "déc.",
+];
+
+const EN_MONTHS: Record<string, number> = {
+    january: 0, jan: 0,
+    february: 1, feb: 1,
+    march: 2, mar: 2,
+    april: 3, apr: 3,
+    may: 4,
+    june: 5, jun: 5,
+    july: 6, jul: 6,
+    august: 7, aug: 7,
+    september: 8, sep: 8, sept: 8,
+    october: 9, oct: 9,
+    november: 10, nov: 10,
+    december: 11, dec: 11,
+};
+
+function parsePostDateUTC(raw?: string): Date | null {
+    if (!raw) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+
+    // Format ISO YYYY-MM-DD (avec ou sans heure)
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+    if (isoMatch) {
+        const year = Number(isoMatch[1]);
+        const monthIdx = Number(isoMatch[2]) - 1;
+        const dayNum = Number(isoMatch[3]);
+        return new Date(Date.UTC(year, monthIdx, dayNum));
+    }
+
+    // Format anglais ex: "March 10, 2026"
+    const enMatch = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(trimmed);
+    if (enMatch) {
+        const monthIdx = EN_MONTHS[enMatch[1].toLowerCase()];
+        const dayNum = Number(enMatch[2]);
+        const year = Number(enMatch[3]);
+        if (monthIdx !== undefined) {
+            return new Date(Date.UTC(year, monthIdx, dayNum));
+        }
+    }
+
+    // Repli UTC explicite
+    const hasTz = /(?:Z|[+-]\d{2}:?\d{2}|GMT|UTC)$/i.test(trimmed);
+    const parsed = new Date(hasTz ? trimmed : `${trimmed} UTC`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 const BlogDetails = ({ post }: Props) => {
     const [comments, setComments] = useState(post.comments || []);
     const [name, setName] = useState("");
@@ -18,12 +79,10 @@ const BlogDetails = ({ post }: Props) => {
     const [formSubmitted, setFormSubmitted] = useState(false);
     const postauthor = 'Yem Mback Pierre';
 
-    // Pré-calculer la date en UTC pour éviter les mismatches SSR/client
-    const postDate = new Date(post.date);
-    const day = Number.isNaN(postDate.getTime()) ? "" : postDate.getUTCDate();
-    const month = Number.isNaN(postDate.getTime())
-        ? ""
-        : new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(postDate);
+    // Calcul déterministe en UTC pour garantir l'identité exacte SSR / client
+    const postDate = parsePostDateUTC(post.date);
+    const day = postDate ? postDate.getUTCDate() : "";
+    const month = postDate ? (MONTHS_SHORT_FR[postDate.getUTCMonth()] || "") : "";
 
     const handleSubmit = (event: React.FormEvent) => {
         event.preventDefault();

@@ -78,7 +78,13 @@ const MONTHS_FR = [
 
 function formatDateTimeFr(iso?: string | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
+  const trimmed = iso.trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}T00:00:00Z`
+    : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(trimmed)
+      ? `${trimmed}Z`
+      : trimmed;
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return String(iso);
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = MONTHS_FR[d.getUTCMonth()] || '';
@@ -807,7 +813,12 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                   return (
                     <tr key={item.reservationNumber} className="hover:bg-gray-50/80 transition-colors">
                       <td className="py-3 px-3 font-semibold text-[#9A6B1E] whitespace-nowrap">
-                        {item.reservationNumber}
+                        <div>{item.reservationNumber}</div>
+                        {(item.source === 'chatbot_link' || item.source === 'jotform_ai_agent') && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-medium text-amber-800">
+                            {item.source === 'chatbot_link' ? 'Chatbot' : 'Jotform AI'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-gray-900 font-medium whitespace-nowrap">
                         {item.customer?.name || '—'}
@@ -1099,9 +1110,25 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                   Chambres &amp; Extras
                 </div>
                 <div className="text-gray-700">{summarizeAccommodation(selectedReservation)}</div>
-                {(selectedReservation as any).specialRequests && (
-                  <div className="text-gray-600 text-xs mt-1">
-                    <strong>Demandes spéciales :</strong> {(selectedReservation as any).specialRequests}
+                {typeof selectedReservation.guestsCount === 'number' &&
+                  selectedReservation.guestsCount > 0 && (
+                    <div className="text-gray-600 text-xs">
+                      <strong>Personnes :</strong> {selectedReservation.guestsCount} ·{' '}
+                      <strong>Chambres :</strong> {selectedReservation.numRooms}
+                    </div>
+                  )}
+                {(selectedReservation.source === 'chatbot_link' ||
+                  selectedReservation.source === 'jotform_ai_agent') && (
+                  <div className="text-amber-800 text-xs">
+                    <strong>Canal :</strong>{' '}
+                    {selectedReservation.source === 'chatbot_link'
+                      ? 'Chatbot (Lien de confirmation)'
+                      : 'Chatbot Jotform AI Agent'}
+                  </div>
+                )}
+                {selectedReservation.specialRequests && (
+                  <div className="text-gray-600 text-xs mt-1 whitespace-pre-line">
+                    <strong>Demandes particulières :</strong> {selectedReservation.specialRequests}
                   </div>
                 )}
               </div>

@@ -66,9 +66,20 @@ function formatNumberFr(amount: number, decimals = 0): string {
   return decPart !== undefined ? `${spaced},${decPart}` : spaced;
 }
 
+function parseIsoAsUtc(iso: string): Date {
+  const trimmed = iso.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T00:00:00Z`);
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return new Date(`${trimmed}Z`);
+  }
+  return new Date(trimmed);
+}
+
 function formatDateTime(iso?: string | null): string {
   if (!iso) return 'Non précisée';
-  const d = new Date(iso);
+  const d = parseIsoAsUtc(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = MONTHS_SHORT_FR[d.getUTCMonth()] || '';
@@ -80,7 +91,7 @@ function formatDateTime(iso?: string | null): string {
 
 function formatShortDate(iso?: string | null): string {
   if (!iso) return '—';
-  const d = new Date(iso);
+  const d = parseIsoAsUtc(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = MONTHS_SHORT_FR[d.getUTCMonth()] || '';

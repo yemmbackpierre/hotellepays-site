@@ -33,6 +33,10 @@ export interface CreateBookingInput {
   label?: string;
   note_private?: string;
   notes?: string;
+  specialRequests?: string;
+  guestsCount?: number;
+  source?: 'web' | 'jotform_ai_agent' | 'admin';
+  idempotencyKey?: string;
   emailReceipt?: EmailReceiptSummary;
   createdAt?: string;
 }
@@ -82,6 +86,14 @@ export const bookingsService = {
       offer: payload.offer ?? null,
       label: payload.label,
       note_private: payload.note_private || payload.notes,
+      ...(typeof payload.specialRequests === 'string' && payload.specialRequests.trim()
+        ? { specialRequests: payload.specialRequests.trim().slice(0, 1000) }
+        : {}),
+      ...(typeof payload.guestsCount === 'number' && payload.guestsCount > 0
+        ? { guestsCount: payload.guestsCount }
+        : {}),
+      source: payload.source || 'web',
+      ...(payload.idempotencyKey ? { idempotencyKey: payload.idempotencyKey } : {}),
       status: 'pending',
       paymentStatus: 'unpaid',
       emailReceipt: payload.emailReceipt,

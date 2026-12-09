@@ -153,6 +153,11 @@ export interface StoredReservation {
   offer?: PricingOffer | null;
   label?: string;
   note_private?: string;
+  specialRequests?: string;
+  guestsCount?: number;
+  source?: 'web' | 'chatbot_link' | 'jotform_ai_agent' | 'admin';
+  idempotencyKey?: string;
+  whatsappUrl?: string;
   status: ReservationStatus;
   paymentStatus?: PaymentStatus;
   validatedAt?: string;

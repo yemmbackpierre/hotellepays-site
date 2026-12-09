@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { NextRequest } from 'next/server';
 
 export const ADMIN_COOKIE_NAME = 'lepays_admin_session';
@@ -117,7 +117,7 @@ function verifyPassword(inputPassword: string, storedPassword: string): boolean 
 }
 
 export function stripAllWhitespace(value: string): string {
-  return value.replace(/[\s\u00A0\u200B]+/g, '');
+  return value.replace(/[\s\u00A0\u200B-\u200F\u202A-\u202E\uFEFF]+/g, '');
 }
 
 function normalizePhoneDigits(raw?: string | null): string {
@@ -143,7 +143,7 @@ export async function verifyAdminCredentials(
   identifier: string,
   password: string
 ): Promise<Omit<AdminRecord, 'password' | 'api_key'> | null> {
-  const trimmedIdentifier = identifier.trim();
+  const trimmedIdentifier = identifier.replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '').trim();
   if (!trimmedIdentifier || !password) return null;
 
   const admins = await readAdminsFromFile();
@@ -153,29 +153,36 @@ export async function verifyAdminCredentials(
 
   if (isEmailInput) {
     const normalizedEmail = trimmedIdentifier.toLowerCase();
-    match = admins.find((a) => a.email.trim().toLowerCase() === normalizedEmail);
+    const candidates = admins.filter((a) => a.email.trim().toLowerCase() === normalizedEmail);
+    match = candidates.find((a) => verifyPassword(password, a.password));
   } else {
     const compactPhoneInput = stripAllWhitespace(trimmedIdentifier);
     const inputDigits = normalizePhoneDigits(compactPhoneInput);
     if (inputDigits.length < 7) return null;
 
-    match = admins.find((a) => {
-      const candidatePhones: Array<string | undefined> = [
+    // 1. Match strictly against each admin's own configured phone numbers first
+    const directCandidates = admins.filter((a) => {
+      const ownPhones: Array<string | undefined> = [
         a.phone,
         ...(Array.isArray(a.phones) ? a.phones : []),
       ];
-      if ((a.role || 'admin').trim().toLowerCase() === 'superadmin') {
-        candidatePhones.push(process.env.ADMIN_PHONE, process.env.NOTIFICATIONNUMBER);
-      }
-      return candidatePhones.some((p) => phonesMatch(compactPhoneInput, p));
+      return ownPhones.some((p) => phonesMatch(compactPhoneInput, p));
     });
+    match = directCandidates.find((a) => verifyPassword(password, a.password));
+
+    // 2. Fallback to env phone numbers for superadmins only if no direct match succeeded
+    if (!match) {
+      const envCandidates = admins.filter((a) => {
+        if ((a.role || 'admin').trim().toLowerCase() !== 'superadmin') return false;
+        return [process.env.ADMIN_PHONE, process.env.NOTIFICATIONNUMBER].some((p) =>
+          phonesMatch(compactPhoneInput, p)
+        );
+      });
+      match = envCandidates.find((a) => verifyPassword(password, a.password));
+    }
   }
 
   if (!match) return null;
-
-  if (!verifyPassword(password, match.password)) {
-    return null;
-  }
 
   return {
     email: match.email,
@@ -302,6 +309,18 @@ export function verifySessionToken(token?: string | null): AdminSession | null {
 
 export async function getAdminSession(): Promise<AdminSession | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const cookieToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+  const cookieSession = verifySessionToken(cookieToken);
+  if (cookieSession) {
+    return cookieSession;
+  }
+
+  const headerStore = await headers();
+  const authHeader = headerStore.get('authorization');
+  if (authHeader && /^bearer\s+/i.test(authHeader)) {
+    const bearerToken = authHeader.replace(/^bearer\s+/i, '').trim();
+    return verifySessionToken(bearerToken);
+  }
+
+  return null;
 }

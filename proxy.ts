@@ -1,9 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { applyIframeCspHeaders } from '@/app/lib/dolibarrSso.server';
 
-export function proxy() {
+export function proxy(req: NextRequest) {
   const response = NextResponse.next();
-  applyIframeCspHeaders(response.headers);
+  applyIframeCspHeaders(response.headers, req);
   return response;
 }
 

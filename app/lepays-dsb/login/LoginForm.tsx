@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -16,6 +16,9 @@ import {
   Phone,
   ShieldCheck,
 } from 'lucide-react';
+import type { AdminSession } from '@/app/lib/adminAuth';
+import type { SiteContent } from '@/app/lib/siteContent';
+import AdminDashboard from '../AdminDashboard';
 
 export default function LoginForm() {
   const [identifier, setIdentifier] = useState('');
@@ -27,14 +30,66 @@ export default function LoginForm() {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [lightLogoFailed, setLightLogoFailed] = useState(false);
   const [darkLogoFailed, setDarkLogoFailed] = useState(false);
+  const [inMemoryDashboard, setInMemoryDashboard] = useState<{
+    admin: AdminSession;
+    initialContent: SiteContent;
+  } | null>(null);
+  const originalFetchRef = useRef<typeof window.fetch | null>(null);
 
-  const trimmedIdentifier = identifier.trim();
+  const restoreFetch = () => {
+    if (originalFetchRef.current && typeof window !== 'undefined') {
+      window.fetch = originalFetchRef.current;
+      originalFetchRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      restoreFetch();
+    };
+  }, []);
+
+  const installInMemoryFetch = (bearerToken: string) => {
+    if (typeof window === 'undefined') return;
+    if (!originalFetchRef.current) {
+      originalFetchRef.current = window.fetch.bind(window);
+    }
+    const baseFetch = originalFetchRef.current;
+    window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      const rawUrl =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+          ? input.pathname + input.search
+          : input.url;
+
+      const isAdminApi =
+        rawUrl.startsWith('/api/admin/') ||
+        rawUrl.startsWith(`${window.location.origin}/api/admin/`);
+
+      if (!isAdminApi) {
+        return baseFetch(input, init);
+      }
+
+      const headers = new Headers(
+        init?.headers || (input instanceof Request ? input.headers : undefined)
+      );
+      if (!headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${bearerToken}`);
+      }
+      return baseFetch(input, { ...init, headers });
+    };
+  };
+
+  const trimmedIdentifier = identifier
+    .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
+    .trim();
   const isPhoneInput =
     trimmedIdentifier.length > 0 &&
     !trimmedIdentifier.includes('@') &&
-    /^[+\d\s\u00A0\u200B().-]+$/.test(trimmedIdentifier);
+    /^[+\d\s\u00A0().-]+$/.test(trimmedIdentifier);
   const normalizedIdentifier = isPhoneInput
-    ? trimmedIdentifier.replace(/[\s\u00A0\u200B]+/g, '')
+    ? trimmedIdentifier.replace(/[\s\u00A0]+/g, '')
     : trimmedIdentifier;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -64,21 +119,63 @@ export default function LoginForm() {
         cache: 'no-store',
       });
 
-      if (!meRes.ok) {
-        setCookieBlocked(true);
-        setError(
-          'Connexion validée, mais votre navigateur bloque les cookies dans cet aperçu intégré. Ouvrez la page dans un nouvel onglet.'
-        );
-        setLoading(false);
+      if (meRes.ok) {
+        window.location.assign('/lepays-dsb/');
         return;
       }
 
-      window.location.assign('/lepays-dsb/');
+      // Fallback iframe sans cookies tiers : session en mémoire via Authorization: Bearer
+      const sessionToken = typeof data?.sessionToken === 'string' ? data.sessionToken : '';
+      if (sessionToken && data?.admin) {
+        installInMemoryFetch(sessionToken);
+        const contentRes = await fetch('/api/admin/content/', {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (contentRes.ok) {
+          const contentData = await contentRes.json();
+          if (contentData?.content) {
+            setInMemoryDashboard({
+              admin: {
+                email: data.admin.email,
+                name: data.admin.name,
+                role: data.admin.role,
+                ...(data.admin.phone ? { phone: data.admin.phone } : {}),
+                exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+              },
+              initialContent: contentData.content as SiteContent,
+            });
+            setLoading(false);
+            return;
+          }
+        }
+        restoreFetch();
+      }
+
+      setCookieBlocked(true);
+      setError(
+        'Connexion validée, mais votre navigateur bloque les cookies dans cet aperçu intégré. Ouvrez la page dans un nouvel onglet.'
+      );
+      setLoading(false);
     } catch {
       setError('Erreur réseau lors de la connexion.');
       setLoading(false);
     }
   };
+
+  if (inMemoryDashboard) {
+    return (
+      <AdminDashboard
+        initialContent={inMemoryDashboard.initialContent}
+        admin={inMemoryDashboard.admin}
+        onInMemoryLogout={() => {
+          restoreFetch();
+          setInMemoryDashboard(null);
+          setPassword('');
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -354,7 +451,7 @@ export default function LoginForm() {
 
         {/* Pied de page discret */}
         <footer className="w-full max-w-[400px] mx-auto pt-4 border-t border-[#EAE2D6] flex items-center justify-between text-[11px] text-[#877B6F]">
-          <span>© {new Date().getFullYear()} Hôtel Le Pays</span>
+          <span>© {new Date().getUTCFullYear()} Hôtel Le Pays</span>
           <span>Sendou · Dakar, Sénégal</span>
         </footer>
       </main>

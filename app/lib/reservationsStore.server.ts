@@ -239,6 +239,8 @@ export async function queryAllReservations(options: ReservationQueryOptions = {}
         item.customer?.phone,
         item.customer?.email,
         item.offer?.title,
+        item.specialRequests,
+        item.source,
       ]
         .filter(Boolean)
         .join(' ')

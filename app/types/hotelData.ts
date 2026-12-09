@@ -2759,7 +2759,7 @@ export const legalPagesData: Record<string, LegalPageData> = {
     },
 };
 
-const DEBUG = true; // 👉 passe à false pour désactiver
+const DEBUG = false; // 👉 passe à true pour activer les logs de débogage
 
 export const debugLog = (...args: any[]) => {
     if (DEBUG) {

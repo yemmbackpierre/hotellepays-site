@@ -251,3 +251,20 @@ body {
   color: #ffd36b;
   font-weight: 600;
 }
+
+@media (max-width: 1023px) {
+  body:has(.booking-sticky-bar) .whatsapp-float {
+    bottom: 92px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .checkout-area .checkout-field {
+    width: 100%;
+  }
+  .checkout-area .checkout-right {
+    flex: 1;
+    min-width: 0;
+  }
+}
+

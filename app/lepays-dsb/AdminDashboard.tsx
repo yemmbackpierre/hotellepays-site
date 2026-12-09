@@ -58,6 +58,7 @@ import { inputClass } from './template_part/utils';
 interface AdminDashboardProps {
   initialContent: SiteContent;
   admin: AdminSession;
+  onInMemoryLogout?: () => void;
 }
 
 type SectionKey =
@@ -242,7 +243,11 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export default function AdminDashboard({ initialContent, admin }: AdminDashboardProps) {
+export default function AdminDashboard({
+  initialContent,
+  admin,
+  onInMemoryLogout,
+}: AdminDashboardProps) {
   const router = useRouter();
   const [content, setContent] = useState<SiteContent>(initialContent);
   const [activeSection, setActiveSection] = useState<SectionKey>('reservations');
@@ -387,7 +392,11 @@ export default function AdminDashboard({ initialContent, admin }: AdminDashboard
     try {
       await fetch('/api/admin/logout/', { method: 'POST', credentials: 'include' });
     } finally {
-      window.location.assign('/lepays-dsb/login/');
+      if (onInMemoryLogout) {
+        onInMemoryLogout();
+      } else {
+        window.location.assign('/lepays-dsb/login/');
+      }
     }
   };
 

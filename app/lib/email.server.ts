@@ -282,11 +282,11 @@ export async function sendReservationConfirmationEmails(
           mode: 'smtp' | 'resend' | 'outbox';
           messageId?: string;
           error?: string;
+          skipped?: boolean;
         }>({
           ok: false,
           mode: 'outbox',
-          messageId: undefined,
-          error: 'Adresse e-mail du client manquante',
+          skipped: true,
         }),
     dispatchSingleEmail({
       to: adminEmail,
@@ -299,13 +299,13 @@ export async function sendReservationConfirmationEmails(
     }),
   ]);
 
-  if (!userResult.ok && userResult.error) errors.push(`Client: ${userResult.error}`);
+  if (userEmail && !userResult.ok && userResult.error) errors.push(`Client: ${userResult.error}`);
   if (!adminResult.ok && adminResult.error) errors.push(`Admin: ${adminResult.error}`);
 
   return {
     userSent: userResult.ok,
     adminSent: adminResult.ok,
-    mode: userResult.mode || adminResult.mode || 'outbox',
+    mode: (userEmail ? userResult.mode : adminResult.mode) || 'outbox',
     userEmail,
     adminEmail,
     sentAt,

@@ -28,6 +28,9 @@ export default function BookingPageView({
       >
         <div className="bookingAutoContainer">
           <div className="bookingTitleOuter bookingTextCenter">
+            <h1 className="bookingTitle">
+              {breadcrumbLabel ? `Réserver · ${breadcrumbLabel}` : 'Réserver votre séjour'}
+            </h1>
             <ul className="bookingPageBreadcrumb">
               <li>
                 <Link href="/">Accueil</Link>
@@ -43,6 +46,9 @@ export default function BookingPageView({
             </ul>
           </div>
         </div>
+      </section>
+
+      <section className="bg-[#f6f4f0] text-[#141724] py-5 sm:py-10 lg:py-14">
         <PrefillBadge offer={offer} />
         <ReservationForm initialOffer={offer} />
       </section>

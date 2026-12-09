@@ -1,15 +1,15 @@
 [
   {
     "email": "yemmbackpierre@gmail.com",
-    "phone": "+221 77 626 13 78",
-    "password": "rooter!",
+    "phone": "776261378",
+    "password": "rooter",
     "name": "Pierre",
     "role": "superadmin",
     "api_key": "GfD53rfJY44vx8l7YHq0HcOEd511BzVe"
   },
   {
     "email": "onojames@yahoo.fr",
-    "phone": "+221 77 698 63 82",
+    "phone": "776986382",
     "password": "Lesfemmes",
     "name": "Luc Administrateur",
     "role": "superadmin",

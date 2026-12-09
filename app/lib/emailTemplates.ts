@@ -340,14 +340,44 @@ function buildBookingSummaryBlockHtml(
        </div>`
     : '';
 
+  const guestEmailDisplay = (reservation.customer?.email || '').trim();
+  const guestContactLine = guestEmailDisplay
+    ? `${escapeHtml(guestEmailDisplay)} · ${escapeHtml(reservation.customer?.phone)}`
+    : `${escapeHtml(reservation.customer?.phone)} <span style="color:#64748b;">(E-mail non renseigné)</span>`;
+
+  const computedGuestsCount =
+    typeof reservation.guestsCount === 'number' && reservation.guestsCount > 0
+      ? reservation.guestsCount
+      : Object.values(reservation.rooms || {}).reduce(
+          (sum, r) => sum + Math.max(0, Number(r.adults || 0)) + Math.max(0, Number(r.children || 0)),
+          0
+        ) || 1;
+
+  const specialRequestsText = (reservation.specialRequests || '').trim();
+  const specialRequestsRow = specialRequestsText
+    ? `<tr>
+         <td style="padding:10px 12px;background-color:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:13px;color:#64748b;vertical-align:top;">Demandes particulières</td>
+         <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#0f172a;white-space:pre-line;">${escapeHtml(specialRequestsText)}</td>
+       </tr>`
+    : '';
+
+  const sourceRow =
+    includeGuestDetails &&
+    (reservation.source === 'chatbot_link' || reservation.source === 'jotform_ai_agent')
+      ? `<tr>
+           <td style="padding:10px 12px;background-color:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:13px;color:#64748b;">Canal d'origine</td>
+           <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;font-weight:600;color:#6d4916;">Chatbot / Lien de confirmation</td>
+         </tr>`
+      : '';
+
   const guestRows = includeGuestDetails
     ? `<tr>
          <td style="padding:10px 12px;background-color:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:13px;color:#64748b;width:38%;">Client</td>
          <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#0f172a;">
            <strong>${escapeHtml(reservation.customer?.name)}</strong><br />
-           ${escapeHtml(reservation.customer?.email)} · ${escapeHtml(reservation.customer?.phone)}${reservation.customer?.whatsapp ? ' (WhatsApp)' : ''}
+           ${guestContactLine}${reservation.customer?.whatsapp ? ' (WhatsApp)' : ''}
          </td>
-       </tr>`
+       </tr>${sourceRow}`
     : '';
 
   const statusLabel =
@@ -386,9 +416,10 @@ function buildBookingSummaryBlockHtml(
         </td>
       </tr>
       <tr>
-        <td style="padding:10px 12px;background-color:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:13px;color:#64748b;">Durée &amp; Chambres</td>
-        <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#0f172a;">${reservation.nights} nuit(s) · ${reservation.numRooms} chambre(s)</td>
+        <td style="padding:10px 12px;background-color:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:13px;color:#64748b;">Durée &amp; Capacité</td>
+        <td style="padding:10px 12px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#0f172a;">${reservation.nights} nuit(s) · ${reservation.numRooms} chambre(s) · ${computedGuestsCount} personne(s)</td>
       </tr>
+      ${specialRequestsRow}
       <tr>
         <td style="padding:12px;background-color:#f8fafc;font-size:14px;font-weight:700;color:#0f172a;">Montant Total TTC</td>
         <td style="padding:12px;font-size:17px;font-weight:700;color:${escapeHtml(accentColor)};">${escapeHtml(formatEmailXof(reservation.total))}${escapeHtml(convertedInfo)}</td>
@@ -597,6 +628,16 @@ export function renderEmailFromTemplate(
 </html>`;
   }
 
+  const guestsPlainCount =
+    typeof reservation.guestsCount === 'number' && reservation.guestsCount > 0
+      ? reservation.guestsCount
+      : Object.values(reservation.rooms || {}).reduce(
+          (sum, r) => sum + Math.max(0, Number(r.adults || 0)) + Math.max(0, Number(r.children || 0)),
+          0
+        ) || 1;
+  const specialReqPlain = (reservation.specialRequests || '').trim();
+  const guestEmailPlain = plainTokens.guestEmail || 'E-mail non renseigné';
+
   const text = [
     subject,
     '',
@@ -605,13 +646,17 @@ export function renderEmailFromTemplate(
     '',
     `Référence : ${reservation.reservationNumber}`,
     `Statut actuel : ${reservationStatusText}`,
-    `Client : ${plainTokens.guestName} (${plainTokens.guestEmail} · ${plainTokens.guestPhone})`,
+    reservation.source === 'chatbot_link' || reservation.source === 'jotform_ai_agent'
+      ? 'Canal : Chatbot / Lien de confirmation'
+      : '',
+    `Client : ${plainTokens.guestName} (${guestEmailPlain} · ${plainTokens.guestPhone})`,
     reservation.offer
       ? `Offre : ${reservation.offer.title} (${formatEmailXof(reservation.offer.price)} ${reservation.offer.per})`
       : '',
     `Arrivée : ${arrivalStr}`,
     `Départ : ${departureStr}`,
-    `Durée : ${reservation.nights} nuit(s) · ${reservation.numRooms} chambre(s)`,
+    `Durée & capacité : ${reservation.nights} nuit(s) · ${reservation.numRooms} chambre(s) · ${guestsPlainCount} personne(s)`,
+    specialReqPlain ? `Demandes particulières : ${specialReqPlain}` : '',
     `Montant total TTC : ${totalPriceDisplay}`,
     '',
     'Extras :',

@@ -12,7 +12,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-function buildErrorHtmlResponse(message: string, status: number): NextResponse {
+function buildErrorHtmlResponse(message: string, status: number, req?: NextRequest): NextResponse {
   const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -71,7 +71,7 @@ function buildErrorHtmlResponse(message: string, status: number): NextResponse {
       'Cache-Control': 'no-store, no-cache, must-revalidate, private',
     },
   });
-  applyIframeCspHeaders(res.headers);
+  applyIframeCspHeaders(res.headers, req);
   return res;
 }
 
@@ -82,7 +82,8 @@ export async function GET(req: NextRequest) {
   if (!consumed) {
     return buildErrorHtmlResponse(
       'Le ticket SSO est invalide, expiré (validité 45s) ou a déjà été utilisé.',
-      401
+      401,
+      req
     );
   }
 
@@ -92,7 +93,8 @@ export async function GET(req: NextRequest) {
   if (!freshProfile) {
     return buildErrorHtmlResponse(
       'Votre compte administrateur n’est plus autorisé à accéder à cet espace.',
-      403
+      403,
+      req
     );
   }
 
@@ -112,7 +114,7 @@ export async function GET(req: NextRequest) {
     },
   });
 
-  applyIframeCspHeaders(res.headers);
+  applyIframeCspHeaders(res.headers, req);
 
   res.cookies.set({
     name: ADMIN_COOKIE_NAME,
