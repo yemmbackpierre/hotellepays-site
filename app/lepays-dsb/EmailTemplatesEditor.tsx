@@ -36,9 +36,9 @@ interface EmailTemplatesEditorProps {
 }
 
 const inputClass =
-  'w-full rounded-xl bg-white border border-[#DDD5C9] text-[#1F1A17] placeholder-[#A89E93] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A67628] focus:ring-4 focus:ring-[#A67628]/10';
-const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-[#4A4037] mb-1.5';
-const cardClass = 'rounded-2xl bg-white border border-[#E7E0D5] p-6 space-y-4 shadow-[0_10px_30px_-15px_rgba(42,33,24,0.06)]';
+  'w-full min-h-[44px] rounded-xl bg-white border border-[#DED8CE] text-[#1C1714] placeholder-[#9B9186] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#9A6B1E] focus:ring-2 focus:ring-[#9A6B1E]/15 transition-colors';
+const labelClass = 'block text-xs font-semibold text-[#4A4037] mb-1.5';
+const cardClass = 'rounded-2xl bg-white border border-[#E6E2DA] p-4 sm:p-6 space-y-4';
 
 export default function EmailTemplatesEditor({
   value,
@@ -61,7 +61,7 @@ export default function EmailTemplatesEditor({
     messageId?: string;
     message: string;
   } | null>(null);
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('mobile');
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const customHtmlRef = useRef<HTMLTextAreaElement | null>(null);
   const introTextRef = useRef<HTMLTextAreaElement | null>(null);
@@ -196,24 +196,22 @@ export default function EmailTemplatesEditor({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Switcher Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-white">Modèles d&apos;e-mails &amp; Reçus</h2>
-          <p className="text-sm text-slate-400">
-            Configurez les reçus HTML envoyés automatiquement lors d&apos;une réservation et testez
-            le rendu en direct.
-          </p>
-        </div>
+        <p className="text-xs sm:text-sm text-[#6B6056] m-0">
+          Configurez les reçus HTML envoyés automatiquement lors d&apos;une réservation et testez
+          le rendu en direct.
+        </p>
 
-        <div className="inline-flex rounded-xl bg-slate-900 border border-slate-800 p-1">
+        <div className="inline-flex w-full sm:w-auto rounded-xl bg-[#ECE8DF] p-1">
           <button
             type="button"
             onClick={() => handleTabSwitch('guest')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+            className={`flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold border-0 cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'guest'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-transparent text-slate-300 hover:text-white'
+                ? 'bg-white text-[#1C1714] shadow-xs'
+                : 'bg-transparent text-[#6B6056] hover:text-[#1C1714]'
             }`}
           >
             Reçu Client
@@ -221,10 +219,10 @@ export default function EmailTemplatesEditor({
           <button
             type="button"
             onClick={() => handleTabSwitch('admin')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
+            className={`flex-1 sm:flex-initial min-h-[40px] px-4 py-2 rounded-lg text-xs font-semibold border-0 cursor-pointer whitespace-nowrap transition-colors ${
               activeTab === 'admin'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-transparent text-slate-300 hover:text-white'
+                ? 'bg-white text-[#1C1714] shadow-xs'
+                : 'bg-transparent text-[#6B6056] hover:text-[#1C1714]'
             }`}
           >
             Notification Admin
@@ -234,8 +232,8 @@ export default function EmailTemplatesEditor({
 
       {/* Global Email Branding & Recipient */}
       <div className={cardClass}>
-        <div className="flex items-center gap-2 text-sm font-semibold text-white">
-          <Mail className="w-4 h-4 text-amber-400" />
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1714]">
+          <Mail className="w-4 h-4 text-[#9A6B1E]" />
           <span>Paramètres généraux des e-mails</span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -246,7 +244,7 @@ export default function EmailTemplatesEditor({
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(value.accentColor) ? value.accentColor : '#b4833e'}
                 onChange={(e) => onChange({ ...value, accentColor: e.target.value })}
-                className="h-9 w-12 rounded-lg bg-slate-950 border border-slate-700/80 p-1 cursor-pointer"
+                className="h-11 w-14 rounded-xl bg-white border border-[#DED8CE] p-1 cursor-pointer shrink-0"
                 aria-label="Choisir la couleur d'accent"
               />
               <input
@@ -254,7 +252,7 @@ export default function EmailTemplatesEditor({
                 value={value.accentColor}
                 onChange={(e) => onChange({ ...value, accentColor: e.target.value })}
                 placeholder="#b4833e"
-                className={inputClass}
+                className={`${inputClass} font-dsb-mono`}
               />
             </div>
           </div>
@@ -265,24 +263,25 @@ export default function EmailTemplatesEditor({
             </label>
             <input
               type="email"
+              inputMode="email"
               value={value.adminRecipientEmail}
               onChange={(e) => onChange({ ...value, adminRecipientEmail: e.target.value })}
               placeholder={footerContact.email || adminEmail || 'hotellepays@gmail.com'}
               className={inputClass}
             />
-            <p className="mt-1 text-[11px] text-slate-400">
-              Si vide, utilise l&apos;adresse configurée dans le pied de page ({footerContact.email || adminEmail}).
+            <p className="mt-1.5 text-[11px] text-[#6B6056] m-0">
+              Si vide, utilise l&apos;adresse du pied de page ({footerContact.email || adminEmail}).
             </p>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Left Column: Template Configuration & Test Sender */}
-        <div className="xl:col-span-6 space-y-6">
+        <div className="xl:col-span-6 space-y-5">
           <div className={cardClass}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-white m-0">
+              <h3 className="text-sm font-semibold text-[#1C1714] m-0">
                 {activeTab === 'guest'
                   ? 'Modèle — Reçu de confirmation client'
                   : 'Modèle — Notification administrateur'}
@@ -290,10 +289,10 @@ export default function EmailTemplatesEditor({
               <button
                 type="button"
                 onClick={handleResetActiveTemplate}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 text-xs font-medium border-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[38px] rounded-xl bg-[#F4F2ED] hover:bg-[#E7E3DA] text-[#3A332C] px-3 py-1.5 text-xs font-semibold border-0 cursor-pointer transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Réinitialiser ce modèle</span>
+                <span>Réinitialiser</span>
               </button>
             </div>
 
@@ -342,7 +341,7 @@ export default function EmailTemplatesEditor({
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Note / Conditions en pied d&apos;e-mail</label>
+                    <label className={labelClass}>Note / Conditions en pied</label>
                     <input
                       type="text"
                       value={currentTemplate.footerNote}
@@ -355,17 +354,17 @@ export default function EmailTemplatesEditor({
             )}
 
             {/* Custom HTML Toggle */}
-            <div className="pt-2 border-t border-slate-800 space-y-3">
-              <label className="flex items-center justify-between gap-3 cursor-pointer">
-                <span className="flex items-center gap-2 text-xs font-medium text-slate-200">
-                  <Code2 className="w-4 h-4 text-amber-400" />
+            <div className="pt-3 border-t border-[#ECE8E0] space-y-3">
+              <label className="flex items-center justify-between gap-3 min-h-[40px] cursor-pointer">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[#1C1714]">
+                  <Code2 className="w-4 h-4 text-[#9A6B1E]" />
                   <span>Utiliser un modèle HTML personnalisé complet</span>
                 </span>
                 <input
                   type="checkbox"
                   checked={currentTemplate.useCustomHtml}
                   onChange={(e) => updateCurrentTemplate({ useCustomHtml: e.target.checked })}
-                  className="h-4 w-4 accent-amber-500 cursor-pointer"
+                  className="h-5 w-5 accent-[#9A6B1E] cursor-pointer"
                 />
               </label>
 
@@ -374,23 +373,23 @@ export default function EmailTemplatesEditor({
                   <label className={labelClass}>Code HTML du modèle</label>
                   <textarea
                     ref={customHtmlRef}
-                    rows={14}
+                    rows={12}
                     value={currentTemplate.customHtml}
                     onChange={(e) => updateCurrentTemplate({ customHtml: e.target.value })}
-                    className={`${inputClass} font-mono text-xs leading-relaxed`}
+                    className={`${inputClass} font-dsb-mono text-xs leading-relaxed`}
                     spellCheck={false}
                   />
                 </div>
               )}
 
               {/* Variable Tokens Helper */}
-              <div className="rounded-lg bg-slate-950/80 border border-slate-800 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                    Variables dynamiques disponibles (cliquer pour insérer / copier)
+              <div className="rounded-xl bg-[#FAF9F6] border border-[#E6E2DA] p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#6B6056]">
+                    Variables dynamiques (appuyer pour insérer / copier)
                   </span>
                   {copiedToken && (
-                    <span className="text-[11px] text-amber-400 font-medium">
+                    <span className="text-[11px] text-emerald-700 font-semibold">
                       Inséré : {copiedToken}
                     </span>
                   )}
@@ -402,9 +401,9 @@ export default function EmailTemplatesEditor({
                       type="button"
                       title={item.description}
                       onClick={() => handleInsertToken(item.token)}
-                      className="inline-flex items-center gap-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700/80 px-2 py-1 text-[11px] font-mono text-amber-300 cursor-pointer transition-colors"
+                      className="inline-flex items-center gap-1 min-h-[34px] rounded-lg bg-white hover:bg-[#F4F2ED] border border-[#DED8CE] px-2.5 py-1 text-[11px] font-dsb-mono text-[#9A6B1E] cursor-pointer transition-colors"
                     >
-                      <Copy className="w-2.5 h-2.5 opacity-70" />
+                      <Copy className="w-3 h-3 opacity-70" />
                       <span>{item.token}</span>
                     </button>
                   ))}
@@ -415,13 +414,13 @@ export default function EmailTemplatesEditor({
 
           {/* Send Test Email Card */}
           <form onSubmit={handleSendTestEmail} className={cardClass}>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Send className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1714]">
+              <Send className="w-4 h-4 text-[#9A6B1E]" />
               <span>Envoyer un e-mail de test</span>
             </div>
-            <p className="text-xs text-slate-400 m-0">
+            <p className="text-xs text-[#6B6056] m-0">
               Envoie immédiatement un aperçu réel basé sur une réservation fictive en utilisant votre
-              configuration actuelle (même avant enregistrement).
+              configuration actuelle.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -437,9 +436,10 @@ export default function EmailTemplatesEditor({
                 </select>
               </div>
               <div className="sm:col-span-5">
-                <label className={labelClass}>Adresse e-mail destinataire</label>
+                <label className={labelClass}>Destinataire</label>
                 <input
                   type="email"
+                  inputMode="email"
                   required
                   value={testRecipient}
                   onChange={(e) => setTestRecipient(e.target.value)}
@@ -451,12 +451,12 @@ export default function EmailTemplatesEditor({
                 <button
                   type="submit"
                   disabled={sendingTest}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-semibold px-3 py-2 text-xs border-0 cursor-pointer transition-colors"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#9A6B1E] hover:bg-[#825917] disabled:opacity-60 text-white font-semibold px-3 text-xs border-0 cursor-pointer transition-colors"
                 >
                   {sendingTest ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
-                    <Send className="w-3.5 h-3.5" />
+                    <Send className="w-4 h-4" />
                   )}
                   <span>{sendingTest ? 'Envoi...' : 'Tester'}</span>
                 </button>
@@ -465,16 +465,16 @@ export default function EmailTemplatesEditor({
 
             {testStatus && (
               <div
-                className={`rounded-lg border px-3.5 py-2.5 text-xs flex items-start gap-2.5 ${
+                className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-start gap-2.5 ${
                   testStatus.ok
-                    ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-200'
-                    : 'bg-red-950/60 border-red-700/70 text-red-200'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
                 }`}
               >
                 {testStatus.ok ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
                 )}
                 <div className="space-y-0.5">
                   <div className="font-semibold">{testStatus.message}</div>
@@ -482,7 +482,7 @@ export default function EmailTemplatesEditor({
                     <div className="text-[11px] opacity-85">Objet : {testStatus.subject}</div>
                   )}
                   {testStatus.messageId && (
-                    <div className="text-[11px] opacity-75 font-mono">
+                    <div className="text-[11px] opacity-75 font-dsb-mono">
                       ID : {testStatus.messageId}
                     </div>
                   )}
@@ -496,19 +496,19 @@ export default function EmailTemplatesEditor({
         <div className="xl:col-span-6">
           <div className={cardClass}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Eye className="w-4 h-4 text-amber-400" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1714]">
+                <Eye className="w-4 h-4 text-[#9A6B1E]" />
                 <span>Aperçu en direct</span>
               </div>
 
-              <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5">
+              <div className="inline-flex rounded-xl bg-[#ECE8DF] p-0.5">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('desktop')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border-0 cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
                     previewMode === 'desktop'
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-transparent text-slate-400 hover:text-slate-200'
+                      ? 'bg-white text-[#1C1714] shadow-xs'
+                      : 'bg-transparent text-[#6B6056] hover:text-[#1C1714]'
                   }`}
                 >
                   <Monitor className="w-3.5 h-3.5" />
@@ -517,10 +517,10 @@ export default function EmailTemplatesEditor({
                 <button
                   type="button"
                   onClick={() => setPreviewMode('mobile')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border-0 cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold border-0 cursor-pointer transition-colors ${
                     previewMode === 'mobile'
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-transparent text-slate-400 hover:text-slate-200'
+                      ? 'bg-white text-[#1C1714] shadow-xs'
+                      : 'bg-transparent text-[#6B6056] hover:text-[#1C1714]'
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
@@ -529,28 +529,28 @@ export default function EmailTemplatesEditor({
               </div>
             </div>
 
-            <div className="rounded-lg bg-slate-950 border border-slate-800 px-3 py-2 text-xs">
-              <span className="text-slate-400">Objet : </span>
-              <span className="text-slate-100 font-medium">{preview.subject}</span>
+            <div className="rounded-xl bg-[#FAF9F6] border border-[#E6E2DA] px-3.5 py-2.5 text-xs">
+              <span className="text-[#6B6056]">Objet : </span>
+              <span className="text-[#1C1714] font-semibold">{preview.subject}</span>
             </div>
 
-            <div className="rounded-xl bg-slate-200/95 p-3 flex justify-center overflow-x-auto">
+            <div className="rounded-xl bg-[#ECE8DF] p-2.5 sm:p-3 flex justify-center overflow-x-auto">
               <iframe
                 title="Aperçu HTML de l'e-mail de confirmation"
                 srcDoc={preview.html}
                 sandbox="allow-same-origin"
-                className="bg-white rounded-lg border border-slate-300 shadow-sm transition-all duration-200"
+                className="bg-white rounded-xl border border-[#DED8CE] shadow-sm transition-all duration-200 max-w-full"
                 style={{
-                  width: previewMode === 'mobile' ? '375px' : '100%',
+                  width: previewMode === 'mobile' ? '360px' : '100%',
                   maxWidth: '680px',
-                  height: '720px',
+                  height: '620px',
                 }}
               />
             </div>
 
-            <p className="text-[11px] text-slate-400 m-0">
-              Cliquez sur <strong className="text-slate-200">Enregistrer</strong> dans la barre
-              supérieure pour appliquer ces modèles aux prochaines réservations clients.
+            <p className="text-[11px] text-[#6B6056] m-0">
+              Appuyez sur <strong className="text-[#1C1714]">Enregistrer</strong> pour appliquer ces
+              modèles aux prochaines réservations clients.
             </p>
           </div>
         </div>

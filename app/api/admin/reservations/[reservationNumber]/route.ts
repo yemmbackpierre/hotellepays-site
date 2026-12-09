@@ -59,13 +59,183 @@ export async function PATCH(
     }
 
     const body = (await req.json()) as {
-      action?: 'validate' | 'cancel' | 'complete' | 'updatePayment';
+      action?: 'validate' | 'cancel' | 'complete' | 'updatePayment' | 'edit';
       cancellationReason?: string;
       paymentStatus?: PaymentStatus;
+      customer?: {
+        name?: string;
+        phone?: string;
+        email?: string;
+        whatsapp?: boolean;
+      };
+      arrival?: string;
+      departure?: string;
+      numRooms?: number;
+      guestsCount?: number;
+      roomType?: 'simple' | 'double' | 'familiale' | 'suite';
+      roomClim?: 'oui' | 'non';
+      total?: number;
+      specialRequests?: string;
+      note_private?: string;
     };
 
     const action = body?.action;
     const nowIso = new Date().toISOString();
+
+    if (action === 'edit') {
+      const nextName =
+        typeof body.customer?.name === 'string'
+          ? body.customer.name.trim()
+          : existing.customer?.name || '';
+      const nextPhone =
+        typeof body.customer?.phone === 'string'
+          ? body.customer.phone.trim()
+          : existing.customer?.phone || '';
+      const nextEmail =
+        typeof body.customer?.email === 'string'
+          ? body.customer.email.trim()
+          : existing.customer?.email || '';
+
+      if (nextName.length < 2) {
+        return NextResponse.json(
+          { error: 'Le nom du client doit contenir au moins 2 caractères.' },
+          { status: 400 }
+        );
+      }
+      if (nextPhone.length < 6) {
+        return NextResponse.json(
+          { error: 'Le numéro de téléphone du client est invalide.' },
+          { status: 400 }
+        );
+      }
+      if (nextEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+        return NextResponse.json(
+          { error: "L'adresse e-mail du client est invalide." },
+          { status: 400 }
+        );
+      }
+
+      const nextArrival =
+        typeof body.arrival === 'string' && body.arrival.trim()
+          ? body.arrival.trim()
+          : existing.arrival;
+      const nextDeparture =
+        typeof body.departure === 'string' && body.departure.trim()
+          ? body.departure.trim()
+          : existing.departure;
+
+      let nextNights = existing.nights || 1;
+      if (nextArrival && nextDeparture) {
+        const arrTime = new Date(nextArrival).getTime();
+        const depTime = new Date(nextDeparture).getTime();
+        if (Number.isNaN(arrTime) || Number.isNaN(depTime)) {
+          return NextResponse.json(
+            { error: "Les dates d'arrivée ou de départ sont invalides." },
+            { status: 400 }
+          );
+        }
+        if (depTime <= arrTime) {
+          return NextResponse.json(
+            { error: "La date de départ doit être postérieure à la date d'arrivée." },
+            { status: 400 }
+          );
+        }
+        nextNights = Math.max(1, Math.ceil((depTime - arrTime) / (1000 * 3600 * 24)));
+      }
+
+      const nextNumRooms =
+        body.numRooms !== undefined
+          ? Math.max(1, Math.min(20, Math.round(Number(body.numRooms) || 1)))
+          : existing.numRooms || 1;
+
+      const nextGuestsCount =
+        body.guestsCount !== undefined
+          ? Math.max(1, Math.min(80, Math.round(Number(body.guestsCount) || 1)))
+          : existing.guestsCount;
+
+      const allowedRoomTypes = new Set(['simple', 'double', 'familiale', 'suite']);
+      const existingFirstRoom = Object.values(existing.rooms || {})[0];
+      const requestedType =
+        body.roomType && allowedRoomTypes.has(body.roomType)
+          ? body.roomType
+          : existingFirstRoom?.type || 'double';
+      const requestedClim: 'oui' | 'non' =
+        requestedType === 'suite'
+          ? 'oui'
+          : body.roomClim === 'oui' || body.roomClim === 'non'
+            ? body.roomClim
+            : existingFirstRoom?.clim || 'oui';
+
+      const nextRooms: StoredReservation['rooms'] = {};
+      for (let i = 1; i <= nextNumRooms; i += 1) {
+        const key = `room${i}`;
+        const prevRoom = existing.rooms?.[key];
+        nextRooms[key] = {
+          type: i === 1 || body.roomType ? requestedType : prevRoom?.type || requestedType,
+          clim:
+            i === 1 || body.roomType || body.roomClim
+              ? requestedClim
+              : prevRoom?.clim || requestedClim,
+          adults: prevRoom?.adults ?? (i === 1 ? Math.max(1, nextGuestsCount || 1) : 1),
+          children: prevRoom?.children ?? 0,
+        };
+      }
+
+      const nextTotal =
+        body.total !== undefined && Number.isFinite(Number(body.total)) && Number(body.total) >= 0
+          ? Math.round(Number(body.total))
+          : existing.total;
+
+      const nextPaymentStatus: PaymentStatus =
+        body.paymentStatus === 'paid' ||
+        body.paymentStatus === 'partial' ||
+        body.paymentStatus === 'unpaid'
+          ? body.paymentStatus
+          : existing.paymentStatus || 'unpaid';
+
+      const patch: Partial<StoredReservation> = {
+        customer: {
+          ...existing.customer,
+          name: nextName,
+          phone: nextPhone,
+          email: nextEmail,
+          whatsapp:
+            typeof body.customer?.whatsapp === 'boolean'
+              ? body.customer.whatsapp
+              : existing.customer?.whatsapp ?? true,
+        },
+        arrival: nextArrival,
+        departure: nextDeparture,
+        nights: nextNights,
+        numRooms: nextNumRooms,
+        rooms: nextRooms,
+        total: nextTotal,
+        paymentStatus: nextPaymentStatus,
+        specialRequests:
+          typeof body.specialRequests === 'string'
+            ? body.specialRequests.trim()
+            : existing.specialRequests,
+        note_private:
+          typeof body.note_private === 'string'
+            ? body.note_private.trim()
+            : existing.note_private,
+      };
+      if (typeof nextGuestsCount === 'number') {
+        patch.guestsCount = nextGuestsCount;
+      }
+
+      const updated = await updateReservationRecord(existing.reservationNumber, patch);
+      if (updated) {
+        await appendAuditLog({
+          action: 'reservation.updated',
+          reservationNumber: updated.reservationNumber,
+          actorEmail: session.email,
+          actorRole: 'admin',
+          details: `Réservation modifiée (${nextName} · ${nextNumRooms} ch. · ${nextNights} nuit(s) · ${nextTotal} XOF).`,
+        });
+      }
+      return NextResponse.json({ ok: true, reservation: updated });
+    }
 
     if (action === 'validate') {
       if (existing.status === 'cancelled') {

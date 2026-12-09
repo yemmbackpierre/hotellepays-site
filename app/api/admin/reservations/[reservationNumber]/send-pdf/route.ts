@@ -37,24 +37,37 @@ export async function POST(
     const body = (await req.json()) as { channel?: 'email' | 'whatsapp' };
     const channel = body?.channel === 'whatsapp' ? 'whatsapp' : 'email';
 
-    // Strict business rule (Section 4): do not send an official confirmation document for pending or cancelled bookings
-    if (reservation.status === 'pending') {
-      return NextResponse.json(
-        {
-          error:
-            "Impossible d'envoyer une confirmation officielle tant que la réservation est en attente : veuillez d'abord valider la réservation.",
-        },
-        { status: 400 }
-      );
-    }
-    if (reservation.status === 'cancelled') {
-      return NextResponse.json(
-        {
-          error:
-            "Impossible d'envoyer une confirmation officielle pour une réservation annulée.",
-        },
-        { status: 400 }
-      );
+    if (channel === 'email') {
+      const clientEmail = (reservation.customer?.email || '').trim();
+      if (!clientEmail) {
+        return NextResponse.json(
+          {
+            error:
+              "Aucune adresse e-mail n'est enregistrée pour ce client. Ajoutez son e-mail dans la fiche avant l'envoi.",
+          },
+          { status: 400 }
+        );
+      }
+    } else {
+      // Strict business rule (Section 4): do not send an official confirmation via WhatsApp API for pending or cancelled bookings
+      if (reservation.status === 'pending') {
+        return NextResponse.json(
+          {
+            error:
+              "Impossible d'envoyer une confirmation officielle par WhatsApp tant que la réservation est en attente : veuillez d'abord valider la réservation.",
+          },
+          { status: 400 }
+        );
+      }
+      if (reservation.status === 'cancelled') {
+        return NextResponse.json(
+          {
+            error:
+              "Impossible d'envoyer une confirmation officielle par WhatsApp pour une réservation annulée.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const originOverride = getRequestPublicOrigin(req);

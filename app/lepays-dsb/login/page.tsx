@@ -30,9 +30,5 @@ export default async function AdminLoginPage({ searchParams }: AdminLoginPagePro
     redirect('/lepays-dsb/');
   }
 
-  return (
-    <div style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      <LoginForm />
-    </div>
-  );
+  return <LoginForm />;
 }

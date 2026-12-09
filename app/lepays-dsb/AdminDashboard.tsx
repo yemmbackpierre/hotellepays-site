@@ -1,43 +1,42 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  LayoutDashboard,
-  Image as ImageIcon,
-  FileText,
+  AlertCircle,
   BedDouble,
-  Utensils,
+  CalendarCheck,
+  Camera,
+  CheckCircle2,
+  ChevronRight,
   Compass,
+  ExternalLink,
+  FileText,
+  HelpCircle,
+  Image as ImageIcon,
+  LayoutDashboard,
+  LayoutGrid,
+  Loader2,
+  LogOut,
+  Mail,
   MessageSquareQuote,
   Newspaper,
-  Tag,
-  HelpCircle,
-  Phone,
   PanelBottom,
-  Sparkles,
-  Camera,
-  Save,
+  Phone,
   RotateCcw,
-  LogOut,
-  ExternalLink,
+  Save,
   Search,
+  Sparkles,
+  Tag,
+  Utensils,
   X,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Menu,
-  Mail,
-  CalendarCheck,
-  ChevronRight,
 } from 'lucide-react';
 import type { AdminSession } from '@/app/lib/adminAuth';
 import type { SiteContent } from '@/app/lib/siteContent';
 import EmailTemplatesEditor from './EmailTemplatesEditor';
 import ReservationsManager from './ReservationsManager';
 
-// Modular template parts
 import HeaderEditor from './template_part/HeaderEditor';
 import SliderEditor from './template_part/SliderEditor';
 import AboutEditor from './template_part/AboutEditor';
@@ -86,6 +85,7 @@ type SectionKey =
 interface NavItem {
   key: SectionKey;
   title: string;
+  shortTitle?: string;
   description: string;
   icon: React.ReactNode;
 }
@@ -102,14 +102,49 @@ const NAV_GROUPS: NavGroup[] = [
       {
         key: 'reservations',
         title: 'Réservations',
-        description: 'Suivi des demandes, statuts et séjours clients',
+        shortTitle: 'Réservations',
+        description: 'Confirmations, modifications, annulations et suivi client',
         icon: <CalendarCheck className="w-4 h-4" />,
       },
       {
         key: 'emailTemplates',
         title: "Modèles d'e-mails",
-        description: 'Messages automatiques de confirmation et contact',
+        shortTitle: 'E-mails',
+        description: 'Messages automatiques de confirmation et notifications',
         icon: <Mail className="w-4 h-4" />,
+      },
+    ],
+  },
+  {
+    label: 'Hébergement & Tarifs',
+    items: [
+      {
+        key: 'rooms',
+        title: 'Chambres',
+        shortTitle: 'Chambres',
+        description: 'Chambres standard et classiques',
+        icon: <BedDouble className="w-4 h-4" />,
+      },
+      {
+        key: 'suites',
+        title: 'Suites',
+        shortTitle: 'Suites',
+        description: 'Suites et chambres premium',
+        icon: <BedDouble className="w-4 h-4" />,
+      },
+      {
+        key: 'presentationRooms',
+        title: 'Chambres Confort',
+        shortTitle: 'Carrousel',
+        description: 'Sélection affichée sur le carrousel d’accueil',
+        icon: <BedDouble className="w-4 h-4" />,
+      },
+      {
+        key: 'pricings',
+        title: 'Grille Tarifaire',
+        shortTitle: 'Tarifs',
+        description: 'Tarifs indicatifs et formules d’hébergement',
+        icon: <Tag className="w-4 h-4" />,
       },
     ],
   },
@@ -145,29 +180,6 @@ const NAV_GROUPS: NavGroup[] = [
         title: 'Services',
         description: 'Prestations proposées aux voyageurs',
         icon: <Sparkles className="w-4 h-4" />,
-      },
-    ],
-  },
-  {
-    label: 'Hébergement',
-    items: [
-      {
-        key: 'rooms',
-        title: 'Chambres',
-        description: 'Chambres standard et classiques',
-        icon: <BedDouble className="w-4 h-4" />,
-      },
-      {
-        key: 'suites',
-        title: 'Suites',
-        description: 'Suites et chambres premium',
-        icon: <BedDouble className="w-4 h-4" />,
-      },
-      {
-        key: 'presentationRooms',
-        title: 'Chambres Confort',
-        description: 'Sélection affichée sur le carrousel d’accueil',
-        icon: <BedDouble className="w-4 h-4" />,
       },
     ],
   },
@@ -216,12 +228,6 @@ const NAV_GROUPS: NavGroup[] = [
         icon: <Newspaper className="w-4 h-4" />,
       },
       {
-        key: 'pricings',
-        title: 'Grille Tarifaire',
-        description: 'Tarifs indicatifs et formules d’hébergement',
-        icon: <Tag className="w-4 h-4" />,
-      },
-      {
         key: 'faqs',
         title: 'Foire aux questions',
         description: 'Réponses aux questions fréquentes',
@@ -241,6 +247,13 @@ const NAV_GROUPS: NavGroup[] = [
       },
     ],
   },
+];
+
+const LODGING_SUBTABS: Array<{ key: SectionKey; label: string }> = [
+  { key: 'rooms', label: 'Chambres' },
+  { key: 'suites', label: 'Suites' },
+  { key: 'presentationRooms', label: 'Carrousel' },
+  { key: 'pricings', label: 'Tarifs' },
 ];
 
 export default function AdminDashboard({
@@ -266,6 +279,18 @@ export default function AdminDashboard({
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerCallback, setPickerCallback] = useState<((url: string) => void) | null>(null);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has('r_sso_s') || sp.has('user_key')) {
+      sp.delete('r_sso_s');
+      sp.delete('user_key');
+      const remaining = sp.toString();
+      const nextUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, []);
+
   const notify = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
     setTimeout(() => {
@@ -278,21 +303,23 @@ export default function AdminDashboard({
     setDirty(true);
   };
 
-  const activeMeta = useMemo(() => {
+  const getActiveMeta = (section: SectionKey) => {
     for (const group of NAV_GROUPS) {
-      const found = group.items.find((item) => item.key === activeSection);
+      const found = group.items.find((item) => item.key === section);
       if (found) {
         return { groupLabel: group.label, ...found };
       }
     }
     return {
       groupLabel: 'Administration',
-      key: activeSection,
+      key: section,
       title: 'Gestion du site',
       description: '',
       icon: <LayoutDashboard className="w-4 h-4" />,
     };
-  }, [activeSection]);
+  };
+
+  const activeMeta = getActiveMeta(activeSection);
 
   const filteredGroups = useMemo(() => {
     const q = navSearch.trim().toLowerCase();
@@ -307,6 +334,19 @@ export default function AdminDashboard({
       ),
     })).filter((group) => group.items.length > 0);
   }, [navSearch]);
+
+  const isLodgingSection =
+    activeSection === 'rooms' ||
+    activeSection === 'suites' ||
+    activeSection === 'presentationRooms' ||
+    activeSection === 'pricings';
+
+  const isMobileMoreActive =
+    activeSection !== 'reservations' &&
+    activeSection !== 'emailTemplates' &&
+    !isLodgingSection;
+
+  const isFlatSection = activeSection === 'reservations' || activeSection === 'emailTemplates';
 
   const openMediaPicker = async (cb: (url: string) => void) => {
     setPickerCallback(() => cb);
@@ -570,24 +610,32 @@ export default function AdminDashboard({
     }
   };
 
-  const renderSidebarContent = () => (
+  const selectSection = (key: SectionKey) => {
+    setActiveSection(key);
+    setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const renderSidebarNavigation = () => (
     <div className="flex flex-col h-full">
-      <div className="p-3 border-b border-gray-200 bg-white">
+      <div className="p-3.5 border-b border-[#ECE8E0] bg-white">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[#877B6F] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={navSearch}
             onChange={(e) => setNavSearch(e.target.value)}
             placeholder="Filtrer une rubrique..."
-            className="w-full h-9 pl-8 pr-7 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:bg-white focus:border-[#9A6B1E]"
+            className="w-full min-h-[40px] pl-9 pr-8 rounded-xl bg-[#FAF9F6] border border-[#E6E2DA] text-xs text-[#1C1714] placeholder-[#9B9186] focus:outline-none focus:bg-white focus:border-[#9A6B1E]"
           />
           {navSearch && (
             <button
               type="button"
               onClick={() => setNavSearch('')}
               aria-label="Effacer la recherche"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 bg-transparent border-0 p-0.5 cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-[#877B6F] hover:text-[#1C1714] bg-transparent border-0 p-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -595,15 +643,18 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      <nav aria-label="Sections d'administration" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav
+        aria-label="Sections d'administration"
+        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+      >
         {filteredGroups.length === 0 ? (
-          <div className="py-8 text-center text-xs text-gray-500">
+          <div className="py-8 text-center text-xs text-[#6B6056]">
             Aucune rubrique pour « {navSearch} ».
           </div>
         ) : (
           filteredGroups.map((group) => (
             <div key={group.label}>
-              <div className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+              <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-[#877B6F]">
                 {group.label}
               </div>
               <div className="space-y-0.5">
@@ -613,18 +664,19 @@ export default function AdminDashboard({
                     <button
                       key={item.key}
                       type="button"
-                      onClick={() => {
-                        setActiveSection(item.key);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs text-left border-0 cursor-pointer transition-colors ${
+                      onClick={() => selectSection(item.key)}
+                      className={`w-full min-h-[40px] flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs text-left border-0 cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#9A6B1E]/10 text-[#855B16] font-semibold'
-                          : 'bg-transparent text-gray-700 hover:bg-gray-100 hover:text-gray-950 font-medium'
+                          ? 'bg-[#9A6B1E]/12 text-[#855B16] font-semibold'
+                          : 'bg-transparent text-[#3A332C] hover:bg-[#F4F2ED] hover:text-[#1C1714] font-medium'
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <span className={active ? 'text-[#9A6B1E] shrink-0' : 'text-gray-400 shrink-0'}>
+                        <span
+                          className={
+                            active ? 'text-[#9A6B1E] shrink-0' : 'text-[#877B6F] shrink-0'
+                          }
+                        >
                           {item.icon}
                         </span>
                         <span className="truncate">{item.title}</span>
@@ -639,78 +691,126 @@ export default function AdminDashboard({
         )}
       </nav>
 
-      <div className="p-3 border-t border-gray-200 bg-gray-50/80 text-[11px] text-gray-500">
-        <div className="font-medium text-gray-700 truncate">{admin.name}</div>
-        <div className="truncate">{admin.email}</div>
+      <div className="p-3.5 border-t border-[#ECE8E0] bg-[#FAF9F6] text-xs space-y-2.5">
+        <div className="min-w-0">
+          <div className="font-semibold text-[#1C1714] truncate">{admin.name}</div>
+          <div className="text-[11px] text-[#6B6056] truncate">{admin.email}</div>
+        </div>
+        <div className="lg:hidden grid grid-cols-2 gap-2">
+          <Link
+            href="/"
+            target="_blank"
+            className="min-h-[40px] px-3 rounded-xl border border-[#DED8CE] bg-white text-[#1C1714] text-xs font-medium no-underline inline-flex items-center justify-center gap-1.5"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#6B6056]" />
+            <span>Voir le site</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="min-h-[40px] px-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Quitter</span>
+          </button>
+        </div>
       </div>
     </div>
   );
 
   return (
-    <div
-      className="min-h-screen bg-[#F7F8FA] text-gray-900 flex flex-col"
-      style={{ fontFamily: 'var(--font-login-sans), system-ui, -apple-system, sans-serif' }}
-    >
-      {/* Top Bar claire et fonctionnelle */}
-      <header className="sticky top-0 z-30 h-16 bg-white border-b border-gray-200 px-4 lg:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 cursor-pointer shrink-0"
-            aria-label="Ouvrir le menu"
-          >
-            <Menu className="w-4 h-4" />
-          </button>
+    <div className="min-h-screen bg-[#F7F6F3] text-[#1C1714] flex flex-col">
+      {/* MOBILE APP BAR (< lg): compact 44px height to preserve >85% viewport for content */}
+      <header className="lg:hidden sticky top-0 z-30 pt-safe bg-white/95 backdrop-blur-md border-b border-[#E6E2DA]">
+        <div className="h-11 px-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-lg bg-[#1F1915] text-[#E5B869] font-dsb-serif font-semibold text-xs inline-flex items-center justify-center shrink-0">
+              LP
+            </span>
+            <span className="text-sm font-semibold text-[#1C1714] truncate">
+              {activeMeta.title}
+            </span>
+          </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-gray-900 truncate">
-                Hôtel Le Pays
-              </span>
-              <span className="text-gray-300">/</span>
-              <span className="text-xs font-medium text-[#9A6B1E] truncate">
-                Administration
-              </span>
-            </div>
-            <p className="text-xs text-gray-500 truncate m-0 hidden sm:block">
-              {admin.name} · {admin.email}
-            </p>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {dirty ? (
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="min-h-[34px] px-3 rounded-lg bg-[#9A6B1E] hover:bg-[#825917] disabled:opacity-50 text-white text-xs font-semibold border-0 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                {saving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>{saving ? 'Envoi...' : 'Enregistrer'}</span>
+              </button>
+            ) : (
+              <Link
+                href="/"
+                target="_blank"
+                className="min-h-[34px] px-2.5 rounded-lg border border-[#E6E2DA] bg-[#FAF9F6] text-[#3A332C] text-xs font-medium no-underline inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#9A6B1E]" />
+                <span>Site</span>
+              </Link>
+            )}
           </div>
         </div>
+      </header>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+      {/* DESKTOP TOP BAR (>= lg): Clean 3-zone header */}
+      <header className="hidden lg:flex sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-[#E6E2DA] px-6 items-center justify-between gap-8">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="font-dsb-serif text-lg font-semibold text-[#1C1714] whitespace-nowrap shrink-0">
+            Hôtel Le Pays
+          </span>
+          <span className="text-[#CFC7B9]" aria-hidden="true">
+            /
+          </span>
+          <span className="text-xs font-medium text-[#6B6056] whitespace-nowrap shrink-0">
+            {activeMeta.groupLabel}
+          </span>
+          <span className="text-[#CFC7B9]" aria-hidden="true">
+            /
+          </span>
+          <span className="text-xs font-semibold text-[#9A6B1E] truncate">
+            {activeMeta.title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
           {dirty && (
-            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              Non enregistré
+            <span className="text-xs font-semibold text-amber-800 whitespace-nowrap mr-1">
+              Modifications non publiées
             </span>
           )}
 
           <Link
             href="/"
             target="_blank"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium no-underline transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#DED8CE] bg-white hover:bg-[#FAF9F6] text-[#3A332C] text-xs font-medium no-underline whitespace-nowrap shrink-0 transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-gray-500" />
-            <span className="hidden sm:inline">Voir le site</span>
+            <ExternalLink className="w-3.5 h-3.5 text-[#6B6056]" />
+            <span>Voir le site</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setShowResetConfirm(true)}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#DED8CE] bg-white hover:bg-[#FAF9F6] text-[#3A332C] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5 text-gray-500" />
-            <span className="hidden md:inline">Réinitialiser</span>
+            <RotateCcw className="w-3.5 h-3.5 text-[#6B6056]" />
+            <span>Réinitialiser</span>
           </button>
 
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || !dirty}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#9A6B1E] hover:bg-[#825917] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold border-0 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#9A6B1E] hover:bg-[#825917] disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold border-0 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             {saving ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -724,88 +824,221 @@ export default function AdminDashboard({
             type="button"
             onClick={handleLogout}
             title="Déconnexion"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 bg-white hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-gray-600 text-xs font-medium cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-[#DED8CE] bg-white hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-[#6B6056] text-xs font-medium cursor-pointer whitespace-nowrap shrink-0 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Quitter</span>
+            <span>Quitter</span>
           </button>
         </div>
       </header>
 
-      {/* Toast */}
+      {/* Toast Notification (positioned cleanly above mobile bottom bar) */}
       {toast && (
-        <div role="status" className="fixed bottom-5 right-5 z-50 max-w-md">
+        <div
+          role="status"
+          className="fixed bottom-16 lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 sm:max-w-md pointer-events-none"
+        >
           <div
-            className={`flex items-start gap-2.5 rounded-xl px-4 py-3 text-xs font-medium shadow-lg border bg-white ${
+            className={`pointer-events-auto flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-medium shadow-lg border bg-white ${
               toast.type === 'success'
-                ? 'border-emerald-200 text-emerald-900'
-                : 'border-red-200 text-red-900'
+                ? 'border-emerald-200 text-emerald-950'
+                : 'border-red-200 text-red-950'
             }`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700 mt-0.5" />
             ) : (
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-700 mt-0.5" />
             )}
             <span className="leading-relaxed">{toast.message}</span>
           </div>
         </div>
       )}
 
-      {/* Corps principal */}
+      {/* MAIN BODY */}
       <div className="flex-1 flex min-h-0">
-        {/* Sidebar Desktop */}
-        <aside className="hidden lg:block w-64 shrink-0 bg-white border-r border-gray-200">
-          <div className="sticky top-16 h-[calc(100vh-4rem)]">{renderSidebarContent()}</div>
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:block w-64 shrink-0 bg-white border-r border-[#E6E2DA]">
+          <div className="sticky top-16 h-[calc(100vh-4rem)]">{renderSidebarNavigation()}</div>
         </aside>
 
-        {/* Drawer Mobile */}
+        {/* Mobile Full-Menu Bottom Sheet / Drawer (< lg) */}
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div className="fixed inset-0 z-50 lg:hidden flex items-end">
             <div
-              className="fixed inset-0 bg-gray-900/40"
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
             />
-            <aside className="relative z-10 w-72 max-w-[85vw] bg-white border-r border-gray-200 h-full">
-              {renderSidebarContent()}
-            </aside>
+            <div className="relative z-10 w-full bg-white rounded-t-3xl border-t border-[#E6E2DA] flex flex-col h-[84dvh] overflow-hidden shadow-2xl dsb-sheet-enter">
+              <div className="w-10 h-1.5 bg-[#D8D2C7] rounded-full mx-auto mt-3 mb-1" />
+              <div className="px-5 py-3 border-b border-[#ECE8E0] flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-[#1C1714] m-0">
+                    Menu Administration
+                  </h2>
+                  <p className="text-xs text-[#6B6056] m-0">
+                    Toutes les rubriques de gestion de l&apos;hôtel
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Fermer le menu"
+                  className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F4F2ED] text-[#1C1714] border-0 cursor-pointer inline-flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 flex flex-col">{renderSidebarNavigation()}</div>
+
+              <div className="px-4 py-2.5 pb-safe border-t border-[#ECE8E0] bg-white flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setShowResetConfirm(true);
+                  }}
+                  className="min-h-[40px] px-3 rounded-xl border border-[#DED8CE] bg-white text-[#3A332C] text-xs font-medium cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#6B6056]" />
+                  <span>Réinitialiser le site</span>
+                </button>
+                <span className="text-[11px] text-[#877B6F]">Sendou · Sénégal</span>
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Zone d'édition */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="max-w-5xl mx-auto space-y-5">
-            {/* En-tête de section clair */}
-            <div className="bg-white border border-gray-200 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        {/* Active Viewport Content */}
+        <main className="flex-1 min-w-0 px-3.5 pt-3.5 pb-20 sm:px-6 sm:pt-5 lg:px-8 lg:py-6">
+          <div className="max-w-7xl mx-auto space-y-4 sm:space-y-5">
+            {/* Quick Lodging Sub-Tabs on Mobile when inside Hébergement */}
+            {isLodgingSection && (
+              <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto scrollbar-none p-1 rounded-xl bg-[#ECE8DF]">
+                {LODGING_SUBTABS.map((tab) => {
+                  const active = activeSection === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => selectSection(tab.key)}
+                      className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border-0 cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-white text-[#1C1714] shadow-xs'
+                          : 'bg-transparent text-[#6B6056]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Section Title Header (Airy, non-boxed on desktop; clean compact on mobile) */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-500 mb-0.5">
-                  <span>{activeMeta.groupLabel}</span>
-                  <ChevronRight className="w-3 h-3 text-gray-400" />
-                  <span className="text-[#9A6B1E] font-semibold">{activeMeta.title}</span>
-                </div>
-                <h1 className="text-lg font-semibold text-gray-900 m-0">{activeMeta.title}</h1>
+                <h1 className="text-xl sm:text-2xl font-semibold text-[#1C1714] tracking-tight m-0">
+                  {activeMeta.title}
+                </h1>
                 {activeMeta.description && (
-                  <p className="text-xs text-gray-500 mt-0.5 m-0">{activeMeta.description}</p>
+                  <p className="text-xs sm:text-sm text-[#6B6056] mt-0.5 m-0">
+                    {activeMeta.description}
+                  </p>
                 )}
               </div>
             </div>
 
-            {/* Composant de la section active */}
-            <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
-              {renderActiveSection()}
-            </div>
+            {/* Section Body: Flat composition for Reservations & Email Templates, framed surface for CMS editors */}
+            {isFlatSection ? (
+              renderActiveSection()
+            ) : (
+              <div className="rounded-2xl bg-white border border-[#E6E2DA] p-4 sm:p-6">
+                {renderActiveSection()}
+              </div>
+            )}
           </div>
         </main>
       </div>
 
-      {/* Media Library Modal */}
+      {/* MOBILE BOTTOM TAB BAR (< lg): 52px + safe-area in natural thumb zone */}
+      <nav
+        aria-label="Navigation rapide mobile"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E6E2DA] pb-safe"
+      >
+        <div className="grid grid-cols-4 h-[52px] items-center">
+          <button
+            type="button"
+            onClick={() => selectSection('reservations')}
+            className={`h-full flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer transition-colors ${
+              activeSection === 'reservations' ? 'text-[#9A6B1E]' : 'text-[#6B6056]'
+            }`}
+          >
+            <CalendarCheck className="w-5 h-5" />
+            <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              Réservations
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectSection('rooms')}
+            className={`h-full flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer transition-colors ${
+              isLodgingSection ? 'text-[#9A6B1E]' : 'text-[#6B6056]'
+            }`}
+          >
+            <BedDouble className="w-5 h-5" />
+            <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              Chambres
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectSection('emailTemplates')}
+            className={`h-full flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer transition-colors ${
+              activeSection === 'emailTemplates' ? 'text-[#9A6B1E]' : 'text-[#6B6056]'
+            }`}
+          >
+            <Mail className="w-5 h-5" />
+            <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              E-mails
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`h-full flex flex-col items-center justify-center gap-0.5 bg-transparent border-0 cursor-pointer transition-colors ${
+              mobileMenuOpen || isMobileMoreActive ? 'text-[#9A6B1E]' : 'text-[#6B6056]'
+            }`}
+          >
+            <LayoutGrid className="w-5 h-5" />
+            <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+              Plus
+            </span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Media Library Modal / Mobile Bottom Sheet */}
       {pickerOpen && (
-        <div className="fixed inset-0 z-50 bg-gray-900/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl max-h-[85vh] bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden shadow-xl">
-            <div className="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between gap-3">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4">
+          <div
+            className="fixed inset-0"
+            onClick={() => setPickerOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full md:max-w-4xl h-[88dvh] md:h-auto md:max-h-[85vh] bg-white border border-[#E6E2DA] rounded-t-3xl md:rounded-2xl flex flex-col overflow-hidden shadow-2xl dsb-sheet-enter">
+            <div className="w-10 h-1.5 bg-[#D8D2C7] rounded-full mx-auto mt-3 mb-1 md:hidden" />
+            <div className="px-5 py-3.5 border-b border-[#ECE8E0] flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-gray-900 m-0">Médiathèque</h2>
-                <p className="text-xs text-gray-500 m-0">
+                <h2 className="text-sm sm:text-base font-semibold text-[#1C1714] m-0">
+                  Médiathèque
+                </h2>
+                <p className="text-xs text-[#6B6056] m-0">
                   Sélectionnez une image existante dans le dossier des médias.
                 </p>
               </div>
@@ -813,33 +1046,33 @@ export default function AdminDashboard({
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 aria-label="Fermer la médiathèque"
-                className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 border-0 cursor-pointer"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F4F2ED] hover:bg-[#E7E3DA] text-[#1C1714] border-0 cursor-pointer inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 border-b border-gray-200 bg-gray-50/60">
+            <div className="p-4 border-b border-[#ECE8E0] bg-[#FAF9F6]">
               <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#877B6F] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="Rechercher une image par nom ou chemin..."
-                  className={`${inputClass} pl-10 bg-white`}
+                  className={`${inputClass} pl-10 bg-white min-h-[44px]`}
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
+            <div className="flex-1 overflow-y-auto p-4 pb-safe bg-[#F7F6F3]">
               {pickerLoading ? (
-                <div className="py-14 flex items-center justify-center gap-2 text-gray-500 text-xs">
+                <div className="py-14 flex items-center justify-center gap-2 text-[#6B6056] text-xs">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Chargement des images...</span>
                 </div>
               ) : filteredImages.length === 0 ? (
-                <div className="py-14 text-center text-gray-500 text-xs">
+                <div className="py-14 text-center text-[#6B6056] text-xs">
                   Aucune image trouvée.
                 </div>
               ) : (
@@ -854,16 +1087,17 @@ export default function AdminDashboard({
                         }
                         setPickerOpen(false);
                       }}
-                      className="group rounded-lg bg-white border border-gray-200 hover:border-[#9A6B1E] overflow-hidden text-left p-0 cursor-pointer transition-colors"
+                      className="group rounded-xl bg-white border border-[#E6E2DA] hover:border-[#9A6B1E] overflow-hidden text-left p-0 cursor-pointer transition-colors"
                     >
-                      <div className="aspect-video bg-gray-100 overflow-hidden">
+                      <div className="aspect-video bg-[#F4F2ED] overflow-hidden">
                         <img
                           src={imgUrl}
                           alt={imgUrl}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-103 transition-transform"
                         />
                       </div>
-                      <div className="px-2.5 py-2 text-[11px] text-gray-700 truncate border-t border-gray-100">
+                      <div className="px-2.5 py-2 text-[11px] text-[#3A332C] truncate border-t border-[#F0ECE4]">
                         {imgUrl}
                       </div>
                     </button>
@@ -875,24 +1109,30 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* Reset Confirmation Modal */}
+      {/* Reset Confirmation Modal / Bottom Sheet */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 bg-gray-900/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white border border-gray-200 rounded-xl p-6 space-y-4 shadow-xl">
-            <div>
-              <h2 className="text-base font-semibold text-gray-900 m-0">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4">
+          <div
+            className="fixed inset-0"
+            onClick={() => setShowResetConfirm(false)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full md:max-w-md bg-white border border-[#E6E2DA] rounded-t-3xl md:rounded-2xl overflow-hidden shadow-2xl dsb-sheet-enter">
+            <div className="w-10 h-1.5 bg-[#D8D2C7] rounded-full mx-auto mt-3 mb-1 md:hidden" />
+            <div className="p-5 sm:p-6 space-y-3">
+              <h2 className="text-base font-semibold text-[#1C1714] m-0">
                 Réinitialiser le contenu du site ?
               </h2>
-              <p className="text-xs text-gray-600 mt-1.5 leading-relaxed m-0">
+              <p className="text-xs text-[#5E544B] leading-relaxed m-0">
                 Tous les textes et images personnalisés seront remplacés par les valeurs par
                 défaut d&apos;origine. Cette action est irréversible.
               </p>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="px-5 py-3.5 pb-safe border-t border-[#ECE8E0] bg-white flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(false)}
-                className="h-9 px-4 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-medium cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl border border-[#DED8CE] bg-white hover:bg-[#FAF9F6] text-[#3A332C] text-xs font-semibold cursor-pointer"
               >
                 Annuler
               </button>
@@ -900,7 +1140,7 @@ export default function AdminDashboard({
                 type="button"
                 onClick={handleConfirmReset}
                 disabled={resetting}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold border-0 cursor-pointer"
+                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold border-0 cursor-pointer"
               >
                 {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Réinitialiser</span>

@@ -344,8 +344,6 @@ export async function sendReservationPdfEmailToClient(params: {
     : '#b4833e';
   const officialEmail = hotel.notificationEmail || hotel.adminEmail;
   const guestName = reservation.customer?.name || 'Client';
-  const subject = `Fiche officielle de confirmation PDF — Réservation ${reservation.reservationNumber} (${hotel.hotelName})`;
-
   const statusText =
     reservation.status === 'confirmed'
       ? 'Confirmée'
@@ -354,6 +352,13 @@ export async function sendReservationPdfEmailToClient(params: {
         : reservation.status === 'cancelled'
           ? 'Annulée'
           : 'En attente de validation';
+
+  const subject =
+    reservation.status === 'pending'
+      ? `Dossier de réservation PDF (En attente) — ${reservation.reservationNumber} (${hotel.hotelName})`
+      : reservation.status === 'cancelled'
+        ? `Attestation de réservation PDF (Annulée) — ${reservation.reservationNumber} (${hotel.hotelName})`
+        : `Fiche officielle de confirmation PDF — Réservation ${reservation.reservationNumber} (${hotel.hotelName})`;
 
   const html = `<!DOCTYPE html>
 <html lang="fr">

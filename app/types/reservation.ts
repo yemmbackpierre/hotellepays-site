@@ -115,6 +115,7 @@ export interface AdminAuditEntry {
   action:
     | 'booking.created'
     | 'reservation.validated'
+    | 'reservation.updated'
     | 'reservation.cancelled'
     | 'reservation.completed'
     | 'reservation.payment_updated'

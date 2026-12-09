@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { Image as ImageIcon, Upload, FolderOpen, Loader2 } from 'lucide-react';
 
 export const inputClass =
-  'w-full rounded-xl bg-white border border-[#DDD5C9] text-[#1F1A17] placeholder-[#A89E93] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A67628] focus:ring-4 focus:ring-[#A67628]/10';
-export const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-[#4A4037] mb-1.5';
-export const cardClass = 'rounded-2xl bg-white border border-[#E7E0D5] p-6 space-y-4 shadow-[0_10px_30px_-15px_rgba(42,33,24,0.06)]';
+  'w-full min-h-[44px] rounded-xl bg-white border border-[#DED8CE] text-[#1C1714] placeholder-[#9B9186] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#9A6B1E] focus:ring-2 focus:ring-[#9A6B1E]/15 transition-colors';
+export const labelClass = 'block text-xs font-semibold text-[#4A4037] mb-1.5';
+export const cardClass = 'rounded-2xl bg-[#FAF9F6] border border-[#E6E2DA] p-4 sm:p-5 space-y-4';
 
 export function moveArrayItem<T>(arr: T[], index: number, direction: -1 | 1): T[] {
   const nextIndex = index + direction;
@@ -103,9 +103,9 @@ export function ImageField({ label, value, onChange, onOpenPicker, onNotify }: I
     <div>
       <label className={labelClass}>{label}</label>
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-        <div className="w-20 h-14 rounded-xl bg-[#FAF7F2] border border-[#DDD5C9] overflow-hidden shrink-0 flex items-center justify-center">
+        <div className="w-20 h-14 rounded-xl bg-[#FAF7F2] border border-[#DED8CE] overflow-hidden shrink-0 flex items-center justify-center">
           {value ? (
-            <img src={value} alt={label} className="w-full h-full object-cover" />
+            <img src={value} alt={label} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
           ) : (
             <ImageIcon className="w-5 h-5 text-[#9C9286]" />
           )}
@@ -119,7 +119,7 @@ export function ImageField({ label, value, onChange, onOpenPicker, onNotify }: I
             className={inputClass}
           />
           <div className="flex flex-wrap gap-2">
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2EFE9] hover:bg-[#E7E0D5] text-[#3A332C] text-xs font-medium cursor-pointer transition-colors">
+            <label className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#ECE8DF] hover:bg-[#DFD9CC] text-[#1C1714] text-xs font-semibold cursor-pointer transition-colors">
               {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
               <span>{uploading ? 'Envoi...' : 'Importer'}</span>
               <input
@@ -133,7 +133,7 @@ export function ImageField({ label, value, onChange, onOpenPicker, onNotify }: I
             <button
               type="button"
               onClick={() => onOpenPicker(onChange)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2EFE9] hover:bg-[#E7E0D5] text-[#3A332C] text-xs font-medium border-0 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#ECE8DF] hover:bg-[#DFD9CC] text-[#1C1714] text-xs font-semibold border-0 cursor-pointer transition-colors"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               <span>Médiathèque</span>

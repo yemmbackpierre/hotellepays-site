@@ -268,3 +268,55 @@ body {
   }
 }
 
+/* Styles dédiés à l'interface mobile-first /lepays-dsb/ */
+.lepays-dsb-root {
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.lepays-dsb-root .font-dsb-mono {
+  font-family: var(--font-dsb-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.lepays-dsb-root .font-dsb-serif {
+  font-family: var(--font-login-serif), Georgia, serif;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes dsbSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dsb-sheet-enter {
+  animation: dsbSheetUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsb-sheet-enter {
+    animation: none;
+  }
+}
