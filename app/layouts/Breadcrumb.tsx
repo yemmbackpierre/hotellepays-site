@@ -10,7 +10,7 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({ title, paths, backgroundImage }
     return (
         <section
             className="page-title"
-            style={{ backgroundImage: `url(${backgroundImage || 'assets/images/resource/page-title-bg.png'})` }}
+            style={{ backgroundImage: `url(${backgroundImage || '/assets/images/resource/page-title-bg.png'})` }}
         >
             <div className="auto-container">
                 <div className="title-outer text-center">

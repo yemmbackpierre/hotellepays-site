@@ -109,7 +109,7 @@ const AboutSection: React.FC<AboutProps> = ({ data, page = "home" }) => {
                 <div className="about-bg-shape">
                     <img
                         className="about-bg-shape-1"
-                        src="assets/images/about/about-bg-shape.png"
+                        src="/assets/images/about/about-bg-shape.png"
                         alt="shape"
                     />
                 </div>

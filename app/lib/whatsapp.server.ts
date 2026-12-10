@@ -6,6 +6,7 @@ import type {
 } from '@/app/types/reservation';
 import { formatEmailDateFr, formatEmailXof, formatNumberFr } from '@/app/lib/emailTemplates';
 import { buildReservationVerificationUrl } from '@/app/lib/reservationVerification.server';
+import { defaultContactInfos } from '@/app/types/hotelData';
 
 export function getServerNotificationSettings() {
   const notificationNumber = (process.env.NOTIFICATIONNUMBER || '').trim();
@@ -33,6 +34,66 @@ export function normalizeWhatsAppPhoneNumber(raw?: string | null): string | null
   const digits = raw.replace(/\D/g, '');
   if (digits.length < 8 || digits.length > 15) return null;
   return digits;
+}
+
+export function resolveOfficialHotelWhatsAppNumber(): string {
+  const fromEnv = normalizeWhatsAppPhoneNumber(process.env.NOTIFICATIONNUMBER);
+  if (fromEnv) return fromEnv;
+
+  const contact =
+    defaultContactInfos.find((c) => c.type === 'whatsapp') ||
+    defaultContactInfos.find((c) => c.link?.includes('wa.me'));
+  const fromDefaults = normalizeWhatsAppPhoneNumber(
+    contact?.number || contact?.link?.replace(/.*wa\.me\//, '') || contact?.value
+  );
+  return fromDefaults || '221775464283';
+}
+
+export function buildClientReservationWhatsAppUrl(reservation: StoredReservation): string {
+  const hotelDigits = resolveOfficialHotelWhatsAppNumber();
+  const totalGuests = countGuests(reservation);
+  const roomsLines = Object.entries(reservation.rooms || {}).map(([roomKey, r], idx) => {
+    const confort =
+      r.type === 'suite' ? 'CLIM INCLUS' : r.clim === 'oui' ? 'CLIM' : 'VENTILÉ';
+    const offerSuffix =
+      reservation.offer && roomKey === 'room1' ? ` [Offre: ${reservation.offer.title}]` : '';
+    return `- Chambre ${idx + 1}: ${(r.type || 'Chambre').toUpperCase()} (${confort})${offerSuffix} - ${r.adults || 1}A/${r.children || 0}E`;
+  });
+
+  const paidExtras = (reservation.extras || []).filter((e) => e.paidOnSite);
+  const includedExtras = (reservation.extras || []).filter((e) => !e.paidOnSite);
+
+  const lines = [
+    `*NOUVELLE RÉSERVATION - ${reservation.reservationNumber}*`,
+    '',
+    `👤 *Client :* ${reservation.customer?.name || ''}`,
+    `📞 *Tel :* ${reservation.customer?.phone || ''}`,
+    ...(reservation.customer?.email ? [`📧 *Email :* ${reservation.customer.email}`] : []),
+    '',
+    `📅 *Séjour :* Du ${formatEmailDateFr(reservation.arrival)} au ${formatEmailDateFr(reservation.departure)}`,
+    `🌙 *Nuits :* ${reservation.nights}`,
+    `👥 *Personnes :* ${Math.max(1, totalGuests)}`,
+    ...(reservation.offer
+      ? [`🏷️ *Offre :* ${reservation.offer.title}`]
+      : []),
+    '',
+    `🏨 *Détails des chambres :*`,
+    ...roomsLines,
+    ...(includedExtras.length > 0
+      ? ['', `✨ *Extras inclus :* ${includedExtras.map((e) => e.name).join(', ')}`]
+      : []),
+    ...(paidExtras.length > 0
+      ? [
+          '',
+          `✨ *Extras (payés sur place) :*`,
+          ...paidExtras.map((e) => `- ${e.name} : ${e.qty} personne(s)`),
+        ]
+      : []),
+    '',
+    `💰 *TOTAL TTC (chambres) :* ${formatEmailXof(reservation.total)}`,
+  ];
+
+  return `https://wa.me/${hotelDigits}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export function getReservationStatusLabelFr(status: ReservationStatus): string {

@@ -122,15 +122,27 @@ async function dispatchSingleEmail(params: {
   recipientRole: 'guest' | 'admin';
   attachments?: EmailAttachment[];
 }): Promise<{ ok: boolean; mode: 'smtp' | 'resend' | 'outbox'; messageId?: string; error?: string }> {
+  const recipient = (params.to || '').trim();
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(recipient)) {
+    return {
+      ok: false,
+      mode: 'outbox',
+      error: `Adresse e-mail destinataire invalide : ${params.to || '(vide)'}`,
+    };
+  }
+
+  const cleanEnv = (val?: string) =>
+    (val || '').trim().replace(/^["'](.*)["']$/, '$1').trim();
+
   const fromAddress =
-    process.env.SMTP_FROM?.trim() ||
-    process.env.SMTP_USER?.trim() ||
+    cleanEnv(process.env.SMTP_FROM) ||
+    cleanEnv(process.env.SMTP_USER) ||
     'Hôtel Le Pays <noreply@hotellepays.com>';
 
-  const smtpHost = process.env.SMTP_HOST?.trim();
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPass = process.env.SMTP_PASS;
-  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const smtpHost = cleanEnv(process.env.SMTP_HOST);
+  const smtpUser = cleanEnv(process.env.SMTP_USER);
+  const smtpPass = cleanEnv(process.env.SMTP_PASS);
+  const resendKey = cleanEnv(process.env.RESEND_API_KEY);
 
   const trySmtp = async () => {
     try {
@@ -152,7 +164,7 @@ async function dispatchSingleEmail(params: {
 
       const info = await transporter.sendMail({
         from: fromAddress,
-        to: params.to,
+        to: recipient,
         subject: params.subject,
         html: params.html,
         text: params.text,
@@ -178,13 +190,7 @@ async function dispatchSingleEmail(params: {
     }
   };
 
-  // 1. Prefer Nodemailer SMTP when complete SMTP credentials are configured
-  if (smtpHost && smtpUser && smtpPass) {
-    return trySmtp();
-  }
-
-  // 2. Resend API transport
-  if (resendKey) {
+  const tryResend = async () => {
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -194,7 +200,7 @@ async function dispatchSingleEmail(params: {
         },
         body: JSON.stringify({
           from: resolveResendFromAddress(),
-          to: [params.to],
+          to: [recipient],
           subject: params.subject,
           html: params.html,
           text: params.text,
@@ -209,18 +215,45 @@ async function dispatchSingleEmail(params: {
             : {}),
         }),
       });
-      const json = (await res.json()) as { id?: string; message?: string };
-      if (!res.ok) {
-        return { ok: false, mode: 'resend', error: json?.message || `HTTP ${res.status}` };
+      const rawText = await res.text();
+      let json: { id?: string; message?: string } = {};
+      try {
+        json = JSON.parse(rawText) as { id?: string; message?: string };
+      } catch {
+        json = {};
       }
-      return { ok: true, mode: 'resend', messageId: json?.id };
+      if (!res.ok) {
+        return {
+          ok: false as const,
+          mode: 'resend' as const,
+          error: json?.message || rawText.slice(0, 200) || `HTTP ${res.status}`,
+        };
+      }
+      return { ok: true as const, mode: 'resend' as const, messageId: json?.id };
     } catch (err) {
       return {
-        ok: false,
-        mode: 'resend',
+        ok: false as const,
+        mode: 'resend' as const,
         error: err instanceof Error ? err.message : String(err),
       };
     }
+  };
+
+  // 1. Prefer Nodemailer SMTP when complete SMTP credentials are configured
+  if (smtpHost && smtpUser && smtpPass) {
+    const smtpRes = await trySmtp();
+    if (smtpRes.ok) return smtpRes;
+    // Fallback to Resend if configured
+    if (resendKey) {
+      const resendFallback = await tryResend();
+      if (resendFallback.ok) return resendFallback;
+    }
+    return smtpRes;
+  }
+
+  // 2. Resend API transport
+  if (resendKey) {
+    return tryResend();
   }
 
   // 3. Nodemailer SMTP relay without auth (e.g. local MailHog)
@@ -229,10 +262,10 @@ async function dispatchSingleEmail(params: {
   }
 
   // 4. Local outbox fallback when no external mail provider env vars are configured
-  const messageId = `outbox-${params.recipientRole}-${Date.now()}`;
+  const messageId = `outbox-${params.recipientRole}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   await appendOutboxRecord({
     id: messageId,
-    to: params.to,
+    to: recipient,
     subject: params.subject,
     replyTo: params.replyTo,
     reservationNumber: params.reservationNumber,
@@ -266,17 +299,33 @@ export async function sendReservationConfirmationEmails(
   const guestMsg = renderEmailFromTemplate('guest', reservation, templates, hotel);
   const adminMsg = renderEmailFromTemplate('admin', reservation, templates, hotel);
 
+  const safeDispatch = async (
+    fn: () => Promise<{ ok: boolean; mode: 'smtp' | 'resend' | 'outbox'; messageId?: string; error?: string }>
+  ) => {
+    try {
+      return await fn();
+    } catch (err) {
+      return {
+        ok: false,
+        mode: 'outbox' as const,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  };
+
   const [userResult, adminResult] = await Promise.all([
     userEmail
-      ? dispatchSingleEmail({
-          to: userEmail,
-          subject: guestMsg.subject,
-          html: guestMsg.html,
-          text: guestMsg.text,
-          replyTo: adminEmail,
-          reservationNumber: reservation.reservationNumber,
-          recipientRole: 'guest',
-        })
+      ? safeDispatch(() =>
+          dispatchSingleEmail({
+            to: userEmail,
+            subject: guestMsg.subject,
+            html: guestMsg.html,
+            text: guestMsg.text,
+            replyTo: adminEmail,
+            reservationNumber: reservation.reservationNumber,
+            recipientRole: 'guest',
+          })
+        )
       : Promise.resolve<{
           ok: boolean;
           mode: 'smtp' | 'resend' | 'outbox';
@@ -288,15 +337,17 @@ export async function sendReservationConfirmationEmails(
           mode: 'outbox',
           skipped: true,
         }),
-    dispatchSingleEmail({
-      to: adminEmail,
-      subject: adminMsg.subject,
-      html: adminMsg.html,
-      text: adminMsg.text,
-      replyTo: userEmail || undefined,
-      reservationNumber: reservation.reservationNumber,
-      recipientRole: 'admin',
-    }),
+    safeDispatch(() =>
+      dispatchSingleEmail({
+        to: adminEmail,
+        subject: adminMsg.subject,
+        html: adminMsg.html,
+        text: adminMsg.text,
+        replyTo: userEmail || undefined,
+        reservationNumber: reservation.reservationNumber,
+        recipientRole: 'admin',
+      })
+    ),
   ]);
 
   if (userEmail && !userResult.ok && userResult.error) errors.push(`Client: ${userResult.error}`);

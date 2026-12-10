@@ -52,7 +52,6 @@ import {
     saveStoredUserProfile,
     upsertStoredReservation,
 } from "@/app/lib/reservationClientState";
-import axios from "axios";
 import QRCode from "qrcode";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -86,6 +85,13 @@ function generateReservationNumber(date = new Date()): string {
     const mm = date.getMinutes().toString().padStart(2, "0");
     const ss = date.getSeconds().toString().padStart(2, "0");
     return `RCHLP00${y}${m}${d}${hh}${mm}${ss}`;
+}
+
+function generateClientIdempotencyKey(): string {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return `web_${crypto.randomUUID()}`;
+    }
+    return `web_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function toDatetimeLocal(d: Date) {
@@ -301,6 +307,14 @@ export default function ReservationForm({
     const [emailReceipt, setEmailReceipt] = useState<EmailReceiptSummary | null>(
         null
     );
+    const [idempotencyKey, setIdempotencyKey] = useState<string>(() =>
+        generateClientIdempotencyKey()
+    );
+    const [confirmedBooking, setConfirmedBooking] = useState<{
+        reservationNumber: string;
+        whatsappUrl: string;
+        emailReceipt: EmailReceiptSummary | null;
+    } | null>(null);
     const [extrasQty, setExtrasQty] = useState<Record<string, number>>({});
 
     const { currency } = useCurrencyCode();
@@ -309,6 +323,10 @@ export default function ReservationForm({
     );
 
     const goToStep = (next: number) => {
+        if (next < 4) {
+            setConfirmedBooking(null);
+            setSubmitError(null);
+        }
         setStep(next);
         setMaxReachedStep((prev) => Math.max(prev, next));
         if (stepBodyRef.current) {
@@ -600,6 +618,9 @@ export default function ReservationForm({
             case "double":
                 if (totalGuests > 4) e.cap = "Max 4 pers. au total";
                 break;
+            case "familiale":
+                if (totalGuests > 6) e.cap = "Max 6 pers. au total";
+                break;
             case "suite":
                 if ((r.adults || 0) > 2) e.cap = "Max 2 adultes";
                 if ((r.children || 0) > 2) {
@@ -634,13 +655,20 @@ export default function ReservationForm({
 
     const validateStep4 = async () => {
         const errs: Record<string, string> = {};
-        if (!form.customer.name.trim()) errs.name = "Nom obligatoire";
+        if (form.customer.name.trim().length < 2) {
+            errs.name = "Nom complet obligatoire (min. 2 caractères)";
+        }
         if (!form.customer.email?.trim()) errs.email = "Email obligatoire";
         else {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(form.customer.email)) errs.email = "Email invalide";
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+            if (!emailRegex.test(form.customer.email.trim())) errs.email = "Email invalide";
         }
-        if (!form.customer.phone.trim()) errs.phone = "Téléphone obligatoire";
+        const phoneDigits = form.customer.phone.replace(/\D/g, "");
+        if (!form.customer.phone.trim()) {
+            errs.phone = "Téléphone obligatoire";
+        } else if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+            errs.phone = "Numéro de téléphone invalide (8 à 15 chiffres)";
+        }
         setErrorsStep4(errs);
         if (Object.keys(errs).length > 0) return;
 
@@ -683,6 +711,9 @@ export default function ReservationForm({
 
         const num = generateReservationNumber();
         setReservationNumber(num);
+        setConfirmedBooking(null);
+        setEmailReceipt(null);
+        setIdempotencyKey(generateClientIdempotencyKey());
         goToStep(4);
     };
 
@@ -1089,7 +1120,13 @@ export default function ReservationForm({
 
         const basePayload = {
             reservationNumber: num,
-            customer: form.customer,
+            idempotencyKey,
+            customer: {
+                ...form.customer,
+                name: form.customer.name.trim(),
+                email: (form.customer.email || "").trim(),
+                phone: form.customer.phone.trim(),
+            },
             arrival: form.arrival ? form.arrival.toISOString() : null,
             departure: form.departure ? form.departure.toISOString() : null,
             nights: nights,
@@ -1120,135 +1157,143 @@ export default function ReservationForm({
             createdAt: new Date().toISOString(),
         } as const;
 
-        let verifiedTotal = total;
+        setSubmitError(null);
+
         let serverReservation: StoredReservation | null = null;
         let receiptSummary: EmailReceiptSummary | null = null;
+        let serverWhatsappUrl: string | null = null;
+
         try {
             const localRes = await fetch("/api/bookings/", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                    "Idempotency-Key": idempotencyKey,
+                },
                 body: JSON.stringify(basePayload),
             });
-            const localData = await localRes.json();
-            if (!localRes.ok || !localData?.success) {
+            let localData: {
+                success?: boolean;
+                error?: string;
+                data?: {
+                    persisted?: boolean;
+                    reservation?: StoredReservation;
+                    emailReceipt?: EmailReceiptSummary;
+                    whatsappUrl?: string;
+                };
+            } | null = null;
+
+            try {
+                localData = await localRes.json();
+            } catch {
+                localData = null;
+            }
+
+            const persistedOk = Boolean(
+                localRes.ok &&
+                    localData?.success &&
+                    localData?.data?.persisted === true &&
+                    localData?.data?.reservation?.reservationNumber
+            );
+
+            if (!persistedOk) {
                 const errMsg =
                     localData?.error ||
-                    "Erreur lors de la validation tarifaire serveur";
+                    "Échec de l'enregistrement de la réservation en base de données. Aucune redirection WhatsApp n'a été effectuée.";
                 setSubmitError(errMsg);
                 toast.error(errMsg);
                 throw new Error(errMsg);
             }
-            if (typeof localData?.data?.verified?.verifiedTotal === "number") {
-                verifiedTotal = localData.data.verified.verifiedTotal;
-            }
-            if (localData?.data?.reservation) {
-                serverReservation = localData.data.reservation as StoredReservation;
-            }
+
+            serverReservation = localData!.data!.reservation!;
             if (localData?.data?.emailReceipt) {
-                receiptSummary = localData.data.emailReceipt as EmailReceiptSummary;
+                receiptSummary = localData.data.emailReceipt;
                 setEmailReceipt(receiptSummary);
             }
+            if (typeof localData?.data?.whatsappUrl === "string" && localData.data.whatsappUrl.startsWith("https://wa.me/")) {
+                serverWhatsappUrl = localData.data.whatsappUrl;
+            }
         } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : "Erreur réseau lors de l'enregistrement de la réservation. Veuillez réessayer.";
             setSubmitError(msg);
             toast.error(msg);
             throw err;
         }
 
+        const officialNumber = serverReservation.reservationNumber;
+        setReservationNumber(officialNumber);
+
         saveStoredUserProfile({
-            name: form.customer.name,
-            email: form.customer.email || "",
-            phone: form.customer.phone,
+            name: form.customer.name.trim(),
+            email: (form.customer.email || "").trim(),
+            phone: form.customer.phone.trim(),
             whatsapp: Boolean(form.customer.whatsapp),
         });
+        upsertStoredReservation(serverReservation);
 
-        const fallbackReservation: StoredReservation = {
-            id: num,
-            reservationNumber: num,
-            arrival: basePayload.arrival,
-            departure: basePayload.departure,
-            nights: basePayload.nights,
-            numRooms: basePayload.numRooms,
-            rooms: basePayload.rooms,
-            extras: extrasDetailed,
-            customer: form.customer,
-            total: verifiedTotal,
-            currency: basePayload.currency,
-            offer: selectedOffer ?? null,
-            label: basePayload.label,
-            note_private: basePayload.note_private,
-            status: "pending",
-            paymentStatus: "unpaid",
-            emailReceipt: receiptSummary ?? undefined,
-            createdAt: basePayload.createdAt,
-        };
-        upsertStoredReservation(serverReservation ?? fallbackReservation);
-
-        if (receiptSummary?.userSent) {
-            toast.success(
-                `Reçu de confirmation envoyé à ${receiptSummary.userEmail}`
-            );
-        }
-
-        const payload = {
-            ...basePayload,
-            total: verifiedTotal,
-        };
-
-        const apiUrl = "https://apps.hotellepays.com/api/reservations";
-
-        const sendToApi = async () => {
-            try {
-                await axios.post(apiUrl, payload, {
-                    headers: { "Content-Type": "application/json" },
-                    timeout: 15000,
-                });
-                setSubmitError(null);
-                toast.success("Réservation envoyée au serveur");
-            } catch (err) {
-                const axiosErr = err as {
-                    response?: { data?: { message?: string } };
-                    message?: string;
-                };
-                const errMsg =
-                    axiosErr?.response?.data?.message ??
-                    axiosErr?.message ??
-                    String(err);
-                const text = `Impossible d'enregistrer la réservation sur le serveur. Elle sera toujours envoyée par WhatsApp. - ${errMsg}`;
-                setSubmitError(text);
-                toast.warn(text);
-            }
-        };
-
-        await sendToApi();
-
+        // Construire l'URL WhatsApp officielle uniquement APRÈS confirmation de l'enregistrement en base
         const hotelContact =
             defaultContactInfos.find((c) => c.type === "whatsapp") ??
             defaultContactInfos.find((c) => c.link?.includes("wa.me"));
         const rawPhone =
             hotelContact?.number ||
             hotelContact?.link?.replace(/.*wa.me\//, "") ||
-            "2250000000000";
-        const phoneNumber = rawPhone.replace(/\D/g, "");
-        const whatsappMessage = generateWhatsappMessage(num);
+            "221775464283";
+        const phoneNumber = rawPhone.replace(/\D/g, "") || "221775464283";
+        const whatsappMessage = generateWhatsappMessage(officialNumber);
         const encodedMessage = encodeURIComponent(whatsappMessage);
-        const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
+        const whatsappUrl =
+            serverWhatsappUrl || `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
 
-        if (typeof window !== "undefined") {
-            const features = "noopener,noreferrer,width=600,height=800";
-            window.open(whatsappUrl, "_blank", features);
+        setConfirmedBooking({
+            reservationNumber: officialNumber,
+            whatsappUrl,
+            emailReceipt: receiptSummary,
+        });
+
+        if (receiptSummary?.userSent) {
+            toast.success(
+                `Réservation ${officialNumber} enregistrée et reçu envoyé à ${receiptSummary.userEmail}.`
+            );
+        } else if (receiptSummary?.adminSent) {
+            toast.success(
+                `Réservation ${officialNumber} enregistrée dans votre dossier.`
+            );
+        } else {
+            toast.success(
+                `Réservation ${officialNumber} enregistrée en base de données.`
+            );
         }
-        toast.success("Message WhatsApp préparé (nouvelle fenêtre)");
 
-        return num;
+        // Redirection vers WhatsApp strictement après confirmation d'enregistrement réussi
+        if (typeof window !== "undefined") {
+            const win = window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+            if (!win) {
+                toast.info(
+                    "Réservation enregistrée. Cliquez sur « Ouvrir WhatsApp » ci-dessous pour finaliser l'envoi."
+                );
+            }
+        }
+
+        return officialNumber;
     };
 
     const handleConfirmAndPrint = async () => {
         if (isSubmitting) return;
+        if (confirmedBooking) {
+            if (typeof window !== "undefined") {
+                window.open(confirmedBooking.whatsappUrl, "_blank", "noopener,noreferrer");
+            }
+            return;
+        }
         setIsSubmitting(true);
         try {
-            const num = await submitReservation();
-            await openPrintWindow(num);
+            await submitReservation();
+        } catch {
+            // submitError + toast déjà affichés, aucune redirection WhatsApp exécutée
         } finally {
             setIsSubmitting(false);
         }
@@ -1264,7 +1309,10 @@ export default function ReservationForm({
 
     const primaryActionLabel = (() => {
         if (step === 3) return isVerifying ? "Vérification..." : "Générer Facture";
-        if (step === 4) return isSubmitting ? "Envoi..." : "Imprimer & Confirmer";
+        if (step === 4) {
+            if (confirmedBooking) return "Ouvrir WhatsApp";
+            return isSubmitting ? "Enregistrement..." : "Confirmer & WhatsApp";
+        }
         return "Continuer";
     })();
 
@@ -2778,35 +2826,64 @@ export default function ReservationForm({
                                         <strong>suite</strong>.
                                     </p>
 
-                                    {emailReceipt && (
+                                    {confirmedBooking && (
                                         <div
                                             role="status"
-                                            className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 flex items-center justify-between gap-2"
+                                            className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2.5"
                                         >
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                                                <div className="text-xs text-emerald-950 truncate">
-                                                    Reçu envoyé à{" "}
-                                                    <strong>
-                                                        {emailReceipt.userEmail}
-                                                    </strong>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="flex items-start gap-2 min-w-0">
+                                                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                                                    <div className="text-xs text-emerald-950 space-y-0.5">
+                                                        <div className="font-bold">
+                                                            Réservation {confirmedBooking.reservationNumber} enregistrée
+                                                        </div>
+                                                        <div>
+                                                            {emailReceipt?.userSent
+                                                                ? `Reçu envoyé à ${emailReceipt.userEmail}.`
+                                                                : emailReceipt?.adminSent
+                                                                ? "L'équipe de l'hôtel a été notifiée par e-mail."
+                                                                : emailReceipt?.errors?.length
+                                                                ? "Dossier enregistré en base. L'envoi e-mail a rencontré une erreur serveur SMTP."
+                                                                : "Votre demande est enregistrée dans notre registre."}
+                                                        </div>
+                                                    </div>
                                                 </div>
+                                                <Link
+                                                    href="/profile/"
+                                                    className="inline-flex items-center justify-center min-h-[34px] px-3 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800 transition whitespace-nowrap shrink-0 text-decoration-none"
+                                                >
+                                                    Mes Réservations
+                                                </Link>
                                             </div>
-                                            <Link
-                                                href="/profile/"
-                                                className="inline-flex items-center justify-center min-h-[34px] px-3 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800 transition whitespace-nowrap shrink-0 text-decoration-none"
-                                            >
-                                                Mes Réservations
-                                            </Link>
+                                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                                                <a
+                                                    href={confirmedBooking.whatsappUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-semibold transition text-decoration-none"
+                                                >
+                                                    <MessageCircle className="w-3.5 h-3.5" />
+                                                    <span>Ouvrir WhatsApp</span>
+                                                </a>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void openPrintWindow(confirmedBooking.reservationNumber)}
+                                                    className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 rounded-lg border border-emerald-300 bg-white hover:bg-emerald-100/60 text-emerald-900 text-xs font-semibold transition"
+                                                >
+                                                    <Printer className="w-3.5 h-3.5" />
+                                                    <span>Imprimer Proforma</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     )}
 
                                     {submitError && (
                                         <div
                                             role="alert"
-                                            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2"
+                                            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-medium text-red-900 flex items-start gap-2"
                                         >
-                                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                            <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
                                             <span>{submitError}</span>
                                         </div>
                                     )}
@@ -2849,7 +2926,7 @@ export default function ReservationForm({
                                 }`}
                             >
                                 {step === 4 && (
-                                    <Printer className="w-4 h-4 shrink-0" />
+                                    <MessageCircle className="w-4 h-4 shrink-0" />
                                 )}
                                 <span>{primaryActionLabel}</span>
                                 {step < 4 && (
@@ -2926,7 +3003,7 @@ export default function ReservationForm({
                             }`}
                         >
                             {step === 4 && (
-                                <Printer className="w-4 h-4 shrink-0" />
+                                <MessageCircle className="w-4 h-4 shrink-0" />
                             )}
                             <span>{primaryActionLabel}</span>
                             {step < 4 && (

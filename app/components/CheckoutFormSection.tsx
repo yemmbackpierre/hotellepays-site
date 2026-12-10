@@ -97,6 +97,16 @@ const CheckoutFormSection: React.FC<BookingFormProps> = () => {
             setValidationError("Veuillez sélectionner vos dates et heures d'arrivée et de départ.");
             return;
         }
+        const arrivalDate = new Date(formData.checkIn);
+        const departureDate = new Date(formData.checkOut);
+        if (
+            Number.isNaN(arrivalDate.getTime()) ||
+            Number.isNaN(departureDate.getTime()) ||
+            departureDate <= arrivalDate
+        ) {
+            setValidationError("La date de départ doit être postérieure à la date d'arrivée.");
+            return;
+        }
         setValidationError(null);
 
         // Calculer numRooms en étant robuste : prioriser selectedRooms (contrôlé), puis essayer le select natif,
@@ -133,13 +143,13 @@ const CheckoutFormSection: React.FC<BookingFormProps> = () => {
         const departureLocal = toDatetimeLocal(formData.checkOut);
         const qs = `?arrival=${encodeURIComponent(arrivalLocal)}&departure=${encodeURIComponent(departureLocal)}&numRooms=${numRooms}`;
 
-        // Préparer message WhatsApp demandant disponibilité
+        // Préparer message WhatsApp uniquement si explicitement activé après validation/enregistrement
         const hotelContact = defaultContactInfos.find(c => c.type === 'whatsapp') ?? defaultContactInfos.find(c => c.type === 'phone');
-        const rawPhone = hotelContact?.number || hotelContact?.link?.replace(/.*wa.me\//, '') || '2250000000000';
+        const rawPhone = hotelContact?.number || hotelContact?.link?.replace(/.*wa.me\//, '') || '221775464283';
         const phoneNumber = rawPhone.replace(/\D/g, '');
 
-        const arrivalLabel = new Date(formData.checkIn).toLocaleString();
-        const departureLabel = new Date(formData.checkOut).toLocaleString();
+        const arrivalLabel = arrivalDate.toLocaleString();
+        const departureLabel = departureDate.toLocaleString();
         let message = `Demande de disponibilité - ${hotelInfo.name}\n`;
         message += `Arrivée : ${arrivalLabel}\n`;
         message += `Départ  : ${departureLabel}\n`;
@@ -147,31 +157,22 @@ const CheckoutFormSection: React.FC<BookingFormProps> = () => {
         message += `Merci de confirmer la disponibilité et les tarifs.\n`;
 
         const waUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-
-        // Ouvrir WhatsApp dans une nouvelle FENÊTRE (pas un onglet) en précisant taille/features.
-        // Utiliser un nom de fenêtre pour forcer une vraie fenêtre et fournir des dimensions.
         const features = 'width=600,height=800,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes';
 
-        // Préparer le message WhatsApp uniquement si `useWhatsApp` est vrai
         if (useWhatsApp) {
             const win = window.open(waUrl, 'whatsapp_window', features);
-            // neutraliser l'opener pour sécurité (comme noopener)
             if (win) {
                 try { win.opener = null; } catch (err) {
                     console.warn('Could not nullify window.opener for the WhatsApp window', err);
                 }
             }
         }
-        // navigation dans le même onglet vers /booking en full reload pour éviter des conditions de course
-        // (requestAnimationFrame double pour laisser le navigateur terminer l'ouverture du nouvel onglet)
+
         try {
             requestAnimationFrame(() => requestAnimationFrame(() => {
-                // use assign to perform a full navigation (safer than client router push here)
                 window.location.assign(`/booking${qs}`);
             }));
         } catch (err) {
-            // fallback léger : log et délai court puis navigation
-            // (catch écrit pour satisfaire les linters/sonar qui n'aiment pas les catch vides)
             // eslint-disable-next-line no-console
             console.warn('requestAnimationFrame scheduling failed, using timeout fallback', err);
             setTimeout(() => { window.location.assign(`/booking${qs}`); }, 300);

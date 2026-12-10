@@ -45,11 +45,11 @@ const Slider: React.FC = () => {
                                                 <div className="banner-btn-box">
                                                     <a className="theme-btn-main" href={slide.buttonLink}>
                             <span className="theme-btn-arrow-left">
-                              <img src="assets/images/icons/button-arrow.svg" alt="arrow" />
+                              <img src="/assets/images/icons/button-arrow.svg" alt="arrow" />
                             </span>
                                                         <span className="theme-btn">{slide.buttonText}</span>
                                                         <span className="theme-btn-arrow-right">
-                              <img src="assets/images/icons/button-arrow.svg" alt="arrow" />
+                              <img src="/assets/images/icons/button-arrow.svg" alt="arrow" />
                             </span>
                                                     </a>
                                                 </div>
