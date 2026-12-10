@@ -2879,8 +2879,8 @@ export default function ReservationForm({
                 </aside>
             </div>
 
-            {/* Barre d'action inférieure ancrée Mobile (< 1024px, shrink-0, aucun chevauchement) */}
-            <footer className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 bg-white/95 backdrop-blur-md border-t border-[#E6E2DC] px-3 sm:px-5 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(28,23,20,0.06)]">
+            {/* Barre d'action inférieure ancrée Mobile (< 1024px, au-dessus de MobileBottomNav) */}
+            <footer className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 bg-white/95 backdrop-blur-md border-t border-[#E6E2DC] px-3 sm:px-5 py-2 shadow-[0_-4px_14px_rgba(28,23,20,0.05)]">
                 <div className="flex items-center justify-between gap-2">
                     <button
                         type="button"
@@ -2940,7 +2940,7 @@ export default function ReservationForm({
             {/* Bottom Sheet Récapitulatif Mobile (< 1024px) */}
             {mobileSummaryOpen && (
                 <div
-                    className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end"
+                    className="lg:hidden fixed inset-0 z-[9995] flex flex-col justify-end"
                     role="dialog"
                     aria-modal="true"
                     aria-label="Récapitulatif du séjour"

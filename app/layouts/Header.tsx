@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { CalendarCheck } from "lucide-react";
 import { defaultheaderData, HeaderDataItem } from "@/app/types/hotelData";
 
 type HeaderProps = {
@@ -96,6 +97,17 @@ function Header({ data }: HeaderProps) {
                         </div>
                     </div>
 
+                    {/* CTA Principal Mobile */}
+                    <div className="px-4 pt-1 pb-3">
+                        <Link
+                            href="/booking/"
+                            className="flex items-center justify-center gap-2.5 w-full min-h-[52px] px-4 py-3 rounded-xl bg-[#5A0A0A] hover:bg-[#6B0F0F] text-white text-base font-bold shadow-[0_6px_18px_rgba(90,10,10,0.45)] border border-white/15 no-underline transition active:scale-[0.98]"
+                        >
+                            <CalendarCheck className="w-5 h-5 shrink-0 text-amber-200" aria-hidden="true" />
+                            <span>Réserver maintenant</span>
+                        </Link>
+                    </div>
+
                     {/* Menu injecté par jQuery MAIS fallback React OK */}
                     <ul className="navigation clearfix">
                         {renderMenu(headerData.menu)}
@@ -104,8 +116,7 @@ function Header({ data }: HeaderProps) {
                     <div className="px-4 py-3">
                         <Link
                             href="/profile/"
-                            className="d-flex align-items-center justify-content-center gap-2 text-white text-decoration-none fw-semibold rounded-3 py-2 px-3"
-                            style={{ backgroundColor: "var(--theme-color1, #6f0e0e)", fontSize: "14px" }}
+                            className="flex items-center justify-center gap-2 w-full min-h-[44px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-sm font-semibold no-underline transition"
                         >
                             <span>Vérifier ma réservation</span>
                         </Link>

@@ -254,16 +254,51 @@ body {
 }
 
 @media (max-width: 1023px) {
-  body:has(.booking-sticky-bar) .whatsapp-float,
-  body:has(.booking-sticky-bar) .chatbot-float-root,
-  body:has(.booking-sticky-bar) iframe[src*="jotfor.ms"],
-  body:has(.booking-sticky-bar) div[id*="JotformAgent"],
-  body:has(.booking-sticky-bar) div[id*="jotform-agent"],
-  body:has(.booking-sticky-bar) [class*="jotform-agent"],
-  body:has(.booking-sticky-bar) [class*="jfAgent"],
-  body:has(.booking-sticky-bar) .embedded-agent-container {
-    bottom: 88px !important;
-    z-index: 20 !important;
+  /* Éviter le doublon WhatsApp sur mobile/tablette : intégré dans MobileBottomNav */
+  body:has(.mobile-bottom-nav) .whatsapp-float {
+    display: none !important;
+  }
+
+  /* Masquer par défaut la bulle du chatbot existant sur mobile/tablette jusqu'à activation via MobileBottomNav */
+  body:has(.mobile-bottom-nav):not(.mobile-ai-bubble-visible) div[id*="JotformAgent"],
+  body:has(.mobile-bottom-nav):not(.mobile-ai-bubble-visible) .embedded-agent-container,
+  body:has(.mobile-bottom-nav):not(.mobile-ai-bubble-visible) .first-message-bubble-wrapper-noupe,
+  body:has(.mobile-bottom-nav):not(.mobile-ai-bubble-visible) .chatbot-float-root {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* Lorsque la bulle est affichée : la placer juste au-dessus de MobileBottomNav sans modifier son apparence interne */
+  body:has(.mobile-bottom-nav).mobile-ai-bubble-visible div[id*="JotformAgent"] .embedded-agent-container:not(.opened),
+  body:has(.mobile-bottom-nav).mobile-ai-bubble-visible .embedded-agent-container:not(.opened),
+  body:has(.mobile-bottom-nav).mobile-ai-bubble-visible .chatbot-float-root {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+    z-index: 999998 !important;
+  }
+
+  /* Sur la page de réservation, dégager également la barre d'action inférieure du formulaire */
+  body:has(.booking-app-root).mobile-ai-bubble-visible div[id*="JotformAgent"] .embedded-agent-container:not(.opened),
+  body:has(.booking-app-root).mobile-ai-bubble-visible .embedded-agent-container:not(.opened),
+  body:has(.booking-app-root).mobile-ai-bubble-visible .chatbot-float-root {
+    bottom: calc(126px + env(safe-area-inset-bottom)) !important;
+  }
+
+  body:has(.mobile-bottom-nav).mobile-ai-bubble-visible div[id*="JotformAgent"] .embedded-agent-container.opened,
+  body:has(.mobile-bottom-nav).mobile-ai-bubble-visible .embedded-agent-container.opened {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 999998 !important;
+  }
+
+  /* Lorsque le tiroir .mobile-menu est ouvert, masquer la barre inférieure pour éviter tout conflit visuel */
+  body.mobile-menu-visible .mobile-bottom-nav {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 

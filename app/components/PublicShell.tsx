@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
+import MobileBottomNav from '@/app/components/MobileBottomNav';
 
 interface PublicShellProps {
   header: React.ReactNode;
@@ -17,11 +18,20 @@ export default function PublicShell({
   children,
 }: PublicShellProps) {
   const pathname = usePathname();
-  const isIsolatedRoute =
-    pathname?.startsWith('/lepays-dsb') || pathname?.startsWith('/booking');
+  const isAdminRoute = pathname?.startsWith('/lepays-dsb');
+  const isBookingRoute = pathname?.startsWith('/booking');
 
-  if (isIsolatedRoute) {
+  if (isAdminRoute) {
     return <>{children}</>;
+  }
+
+  if (isBookingRoute) {
+    return (
+      <>
+        {children}
+        <MobileBottomNav />
+      </>
+    );
   }
 
   return (
@@ -37,11 +47,12 @@ export default function PublicShell({
         href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
         precedence="default"
       />
-      <div className="page-wrapper">
+      <div className="page-wrapper pb-[calc(60px+env(safe-area-inset-bottom))] lg:pb-0">
         {header}
         {children}
         {footer}
       </div>
+      <MobileBottomNav />
       {scripts}
     </>
   );
