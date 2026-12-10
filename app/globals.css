@@ -1,3 +1,4 @@
+@layer theme, base, legacy, components, utilities;
 @import "tailwindcss";
 
 :root {
@@ -253,9 +254,32 @@ body {
 }
 
 @media (max-width: 1023px) {
-  body:has(.booking-sticky-bar) .whatsapp-float {
-    bottom: 92px;
+  body:has(.booking-sticky-bar) .whatsapp-float,
+  body:has(.booking-sticky-bar) .chatbot-float-root,
+  body:has(.booking-sticky-bar) iframe[src*="jotfor.ms"],
+  body:has(.booking-sticky-bar) div[id*="JotformAgent"],
+  body:has(.booking-sticky-bar) div[id*="jotform-agent"],
+  body:has(.booking-sticky-bar) [class*="jotform-agent"],
+  body:has(.booking-sticky-bar) [class*="jfAgent"],
+  body:has(.booking-sticky-bar) .embedded-agent-container {
+    bottom: 88px !important;
+    z-index: 20 !important;
   }
+}
+
+.booking-app-root {
+  font-family: var(--font-booking-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: #FAF8F5;
+  color: #1C1714;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.booking-app-root .font-booking-serif {
+  font-family: var(--font-booking-serif), 'Playfair Display', Georgia, serif;
+}
+
+.booking-app-root .font-booking-sans {
+  font-family: var(--font-booking-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
 @media (max-width: 575.98px) {

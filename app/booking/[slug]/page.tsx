@@ -54,7 +54,6 @@ export default async function BookingSlugPage({
     <BookingPageView
       slug={offer?.title || slug}
       offer={offer}
-      testimonials={siteContent.testimonials}
     />
   );
 }

@@ -17,19 +17,16 @@ export default function PublicShell({
   children,
 }: PublicShellProps) {
   const pathname = usePathname();
-  const isAdminRoute = pathname?.startsWith('/lepays-dsb');
+  const isIsolatedRoute =
+    pathname?.startsWith('/lepays-dsb') || pathname?.startsWith('/booking');
 
-  if (isAdminRoute) {
+  if (isIsolatedRoute) {
     return <>{children}</>;
   }
 
   return (
     <>
-      <link href="/assets/css/bootstrap.min.css" rel="stylesheet" precedence="default" />
-      <link href="/assets/css/flatpickr.min.css" rel="stylesheet" precedence="default" />
-      <link href="/assets/css/style.css" rel="stylesheet" precedence="default" />
-      <link rel="stylesheet" type="text/css" href="/assets/css/slick-theme.css" precedence="default" />
-      <link rel="stylesheet" type="text/css" href="/assets/css/slick.css" precedence="default" />
+      <link href="/assets/css/legacy-layered.css" rel="stylesheet" precedence="default" />
       <link
         rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css"

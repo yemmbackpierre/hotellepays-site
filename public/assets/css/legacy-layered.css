@@ -1,0 +1,5 @@
+@import url("./bootstrap.min.css") layer(legacy);
+@import url("./flatpickr.min.css") layer(legacy);
+@import url("./style.css") layer(legacy);
+@import url("./slick-theme.css") layer(legacy);
+@import url("./slick.css") layer(legacy);

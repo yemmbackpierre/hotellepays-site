@@ -1,5 +1,11 @@
 "use client";
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import React, {
+    useState,
+    useEffect,
+    useMemo,
+    useRef,
+    useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
     AlertCircle,
@@ -9,7 +15,9 @@ import {
     Calendar,
     Check,
     CheckCircle2,
+    ChevronUp,
     Clock,
+    Home,
     Lock,
     Mail,
     MessageCircle,
@@ -19,11 +27,12 @@ import {
     Plus,
     Printer,
     ShieldCheck,
+    Snowflake,
     Sparkles,
     User,
     Users,
     Wind,
-    Snowflake,
+    X,
 } from "lucide-react";
 import {
     BookingInfos,
@@ -34,7 +43,10 @@ import {
     currencies,
 } from "@/app/types/hotelData";
 import type { PricingOffer } from "@/app/lib/pricingOffer";
-import type { EmailReceiptSummary, StoredReservation } from "@/app/types/reservation";
+import type {
+    EmailReceiptSummary,
+    StoredReservation,
+} from "@/app/types/reservation";
 import {
     getStoredUserProfile,
     saveStoredUserProfile,
@@ -46,25 +58,24 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import CurrencySelector from "@/app/components/CurrencySelector";
 
-// Constantes partagées
 const MIN_ADVANCE_HOURS = 2;
 const PRICE_SUITE = 60000;
 const PRICE_CLIM = 25000;
 const PRICE_VENT = 20000;
 
 const STEPS = [
-    { id: 0, shortLabel: "Dates", label: "Dates & Chambres" },
-    { id: 1, shortLabel: "Chambres", label: "Choix des chambres" },
-    { id: 2, shortLabel: "Options", label: "Options & Extras" },
-    { id: 3, shortLabel: "Client", label: "Coordonnées" },
-    { id: 4, shortLabel: "Facture", label: "Facture Proforma" },
+    { id: 0, code: "01", shortLabel: "Dates", label: "Dates & Chambres" },
+    { id: 1, code: "02", shortLabel: "Chambres", label: "Choix des chambres" },
+    { id: 2, code: "03", shortLabel: "Options", label: "Options & Extras" },
+    { id: 3, code: "04", shortLabel: "Client", label: "Coordonnées" },
+    { id: 4, code: "05", shortLabel: "Facture", label: "Facture Proforma" },
 ] as const;
 
 const ROOM_CAPACITY_HINT: Record<string, string> = {
     simple: "Max 2 pers.",
     double: "Max 4 pers.",
     familiale: "Espace famille",
-    suite: "2 ad. + 2 enf. max",
+    suite: "2 ad. + 2 enf.",
 };
 
 function generateReservationNumber(date = new Date()): string {
@@ -229,7 +240,8 @@ function useCurrencyCode() {
         readCurrencyStore,
         () => "XOF"
     );
-    const currency = currencies.find((c) => c.code === currencyCode) ?? currencies[0];
+    const currency =
+        currencies.find((c) => c.code === currencyCode) ?? currencies[0];
     return { currencyCode, currency };
 }
 
@@ -251,12 +263,19 @@ function formatDateShort(d: Date | null): string {
 
 export default function ReservationForm({
     initialOffer = null,
+    offerSlugLabel = "",
 }: {
     initialOffer?: PricingOffer | null;
+    offerSlugLabel?: string;
 }) {
     const selectedOffer = initialOffer;
     const [step, setStep] = useState(0);
     const [maxReachedStep, setMaxReachedStep] = useState(0);
+    const [activeRoomIndex, setActiveRoomIndex] = useState(0);
+    const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+
+    const stepBodyRef = useRef<HTMLDivElement | null>(null);
+
     const [form, setForm] = useState<BookingInfos>(() => {
         return {
             arrival: null,
@@ -292,13 +311,21 @@ export default function ReservationForm({
     const goToStep = (next: number) => {
         setStep(next);
         setMaxReachedStep((prev) => Math.max(prev, next));
-        if (typeof window !== "undefined") {
-            const el = document.getElementById("reservation-wizard-top");
-            if (el) {
-                el.scrollIntoView({ behavior: "smooth", block: "start" });
-            }
+        if (stepBodyRef.current) {
+            stepBodyRef.current.scrollTo({ top: 0, behavior: "smooth" });
         }
     };
+
+    useEffect(() => {
+        if (!mobileSummaryOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                setMobileSummaryOpen(false);
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [mobileSummaryOpen]);
 
     useEffect(() => {
         if (typeof window === "undefined") return;
@@ -451,6 +478,7 @@ export default function ReservationForm({
             numRooms: clamped,
             rooms: syncRoomsMap(prev.rooms, clamped, selectedOffer),
         }));
+        setActiveRoomIndex((prevIdx) => Math.min(prevIdx, clamped - 1));
     };
 
     const handleRoomChange = <K extends keyof RoomParams>(
@@ -586,13 +614,22 @@ export default function ReservationForm({
 
     const validateStep2 = () => {
         const errs: Record<string, Record<string, string>> = {};
-        Object.keys(form.rooms).forEach((key) => {
+        const keys = Object.keys(form.rooms);
+        let firstErrorIdx = -1;
+        keys.forEach((key, idx) => {
             const r = form.rooms[key];
             const roomErrors = validateRoom(r);
-            if (Object.keys(roomErrors).length) errs[key] = roomErrors;
+            if (Object.keys(roomErrors).length) {
+                errs[key] = roomErrors;
+                if (firstErrorIdx === -1) firstErrorIdx = idx;
+            }
         });
         setErrorsStep2(errs);
-        if (Object.keys(errs).length === 0) goToStep(2);
+        if (firstErrorIdx !== -1) {
+            setActiveRoomIndex(firstErrorIdx);
+            return;
+        }
+        goToStep(2);
     };
 
     const validateStep4 = async () => {
@@ -1217,7 +1254,7 @@ export default function ReservationForm({
         }
     };
 
-    const handleMobilePrimaryAction = () => {
+    const handlePrimaryAction = () => {
         if (step === 0) validateStep1();
         else if (step === 1) validateStep2();
         else if (step === 2) goToStep(3);
@@ -1234,10 +1271,139 @@ export default function ReservationForm({
     const primaryActionDisabled =
         (step === 3 && isVerifying) || (step === 4 && isSubmitting);
 
+    const roomKeys = Object.keys(form.rooms);
+    const safeRoomIndex = Math.min(
+        activeRoomIndex,
+        Math.max(0, roomKeys.length - 1)
+    );
+    const activeRoomKey = roomKeys[safeRoomIndex] ?? "room1";
+    const activeRoom = form.rooms[activeRoomKey];
+
+    const summaryDetails = (
+        <div className="space-y-3">
+            <div className="space-y-1.5 text-xs sm:text-sm">
+                <div className="flex items-center justify-between text-[#6B6056]">
+                    <span>Arrivée</span>
+                    <span className="font-semibold text-[#1C1714] tabular-nums">
+                        {formatDateShort(form.arrival)}
+                    </span>
+                </div>
+                <div className="flex items-center justify-between text-[#6B6056]">
+                    <span>Départ</span>
+                    <span className="font-semibold text-[#1C1714] tabular-nums">
+                        {formatDateShort(form.departure)}
+                    </span>
+                </div>
+                <div className="flex items-center justify-between text-[#6B6056]">
+                    <span className="inline-flex items-center gap-1.5">
+                        <BedDouble className="w-4 h-4 text-[#8F6516]" aria-hidden="true" />
+                        <span>Chambres</span>
+                    </span>
+                    <span className="font-semibold text-[#1C1714] tabular-nums">
+                        {form.numRooms}
+                    </span>
+                </div>
+                <div className="flex items-center justify-between text-[#6B6056]">
+                    <span className="inline-flex items-center gap-1.5">
+                        <Users className="w-4 h-4 text-[#8F6516]" aria-hidden="true" />
+                        <span>Voyageurs</span>
+                    </span>
+                    <span className="font-semibold text-[#1C1714] tabular-nums">
+                        {Math.max(1, totalPeople)}
+                    </span>
+                </div>
+            </div>
+
+            {Object.entries(form.rooms).some(([, r]) => Boolean(r.type)) && (
+                <div className="pt-2.5 border-t border-[#E6E2DC] space-y-1.5">
+                    {Object.entries(form.rooms).map(([roomKey, r], idx) => {
+                        if (!r.type) return null;
+                        const p = getRoomUnitPrice(roomKey, r);
+                        return (
+                            <div
+                                key={roomKey}
+                                className="flex items-center justify-between text-xs text-[#1C1714]"
+                            >
+                                <span className="truncate pr-2">
+                                    Ch. {idx + 1} · {r.type.toUpperCase()} ({getConfortLabel(r)})
+                                </span>
+                                <span className="font-semibold tabular-nums shrink-0">
+                                    {formatConverted(p * nights)}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {(hasSuite || form.extras.length > 0) && (
+                <div className="pt-2.5 border-t border-[#E6E2DC] space-y-1">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6056]">
+                        Options sélectionnées
+                    </div>
+                    {extrasList.map((ex) => {
+                        const included =
+                            hasSuite &&
+                            (ex.name === "Piscine" || ex.name === "Salle de sport");
+                        if (!included && !form.extras.includes(ex.name)) return null;
+                        return (
+                            <div
+                                key={ex.name}
+                                className="flex items-center justify-between text-xs text-[#6B6056]"
+                            >
+                                <span className="truncate pr-2">{ex.name}</span>
+                                <span className="font-medium shrink-0">
+                                    {included ? "Inclus suite" : "Sur place"}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+
+    const summaryFooter = (
+        <div className="space-y-2.5">
+            <div className="pt-2.5 border-t border-[#E6E2DC] flex items-baseline justify-between">
+                <div>
+                    <div className="text-xs font-medium text-[#6B6056]">
+                        Total estimé chambres
+                    </div>
+                    <div className="text-[11px] text-[#8A7F74]">
+                        Paiement à l&apos;arrivée
+                    </div>
+                </div>
+                <div className="text-xl font-bold text-[#5A0A0A] tabular-nums">
+                    {formatConverted(total)}
+                </div>
+            </div>
+
+            <div className="pt-2 border-t border-[#F0ECE6] space-y-1.5 text-xs text-[#6B6056]">
+                <div className="flex items-center gap-2">
+                    <ShieldCheck
+                        className="w-4 h-4 text-emerald-700 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        Annulation gratuite jusqu&apos;à 5 jours avant l&apos;arrivée
+                    </span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Clock
+                        className="w-4 h-4 text-[#8F6516] shrink-0"
+                        aria-hidden="true"
+                    />
+                    <span>Réception ouverte 24h/24 à Sendou</span>
+                </div>
+            </div>
+        </div>
+    );
+
     return (
         <div
             id="reservation-wizard-top"
-            className="max-w-6xl mx-auto px-3 sm:px-6 pb-24 lg:pb-8"
+            className="font-booking-sans w-full max-w-6xl mx-auto px-2.5 sm:px-5 lg:px-6 lg:py-3.5 xl:py-4 flex-1 min-h-0 flex flex-col"
         >
             <ToastContainer
                 position="top-right"
@@ -1251,415 +1417,520 @@ export default function ReservationForm({
                 pauseOnHover
             />
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-                {/* Colonne Principale : Formulaire */}
-                <div className="lg:col-span-8 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
-                    {/* En-tête du formulaire */}
-                    <div className="px-4 py-5 sm:px-8 sm:py-6 border-b border-stone-200 bg-white">
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                            <div>
-                                <p className="text-xs font-semibold tracking-wide text-[#6f0e0e] mb-1">
-                                    Hôtel Le Pays · Sendou
-                                </p>
-                                <h2 className="text-xl sm:text-2xl font-bold text-[#040618] m-0">
-                                    Système de réservation
-                                </h2>
+            {/* Barre d'application Mobile compacte (shrink-0, zéro scroll de page) */}
+            <header className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 px-3 sm:px-5 pt-2 pb-2 bg-white/95 border-b border-[#E6E2DC]">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Link
+                            href="/"
+                            aria-label="Retour à l'accueil"
+                            className="w-9 h-9 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] flex items-center justify-center text-[#1C1714] shrink-0 text-decoration-none"
+                        >
+                            <Home className="w-4 h-4 text-[#5A0A0A]" aria-hidden="true" />
+                        </Link>
+                        <div className="min-w-0">
+                            <div className="font-booking-serif text-sm sm:text-base font-bold text-[#1C1714] truncate leading-tight">
+                                Réservation · Le Pays
                             </div>
-                            <CurrencySelector />
-                        </div>
-
-                        {selectedOffer && (
-                            <div
-                                className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-stone-800"
-                                role="status"
-                            >
-                                <div className="flex items-start sm:items-center gap-2.5">
-                                    <Sparkles
-                                        className="w-4 h-4 text-[#6f0e0e] shrink-0 mt-0.5 sm:mt-0"
-                                        aria-hidden="true"
-                                    />
-                                    <div>
-                                        <span className="font-semibold text-stone-900">
-                                            {selectedOffer.title}
-                                        </span>
-                                        <span className="mx-1.5 text-stone-400">·</span>
-                                        <span className="font-bold text-[#6f0e0e] tabular-nums">
-                                            {formatConverted(selectedOffer.price)}
-                                        </span>{" "}
-                                        <span className="text-stone-600">
-                                            {selectedOffer.per}
-                                        </span>
-                                    </div>
-                                </div>
-                                <Link
-                                    href="/pricing/"
-                                    className="inline-flex items-center justify-center min-h-[40px] px-3.5 py-2 rounded-lg border border-stone-300 bg-white text-xs font-semibold text-stone-800 hover:bg-stone-50 transition-colors whitespace-nowrap shrink-0 text-decoration-none"
-                                >
-                                    Changer d&apos;offre
-                                </Link>
-                            </div>
-                        )}
-
-                        {/* Barre de progression mobile + desktop */}
-                        <div className="mt-5 pt-4 border-t border-stone-100">
-                            {/* Version Mobile compacte */}
-                            <div className="flex sm:hidden items-center justify-between gap-2 mb-2.5">
-                                <span className="text-xs font-semibold text-[#6f0e0e] tabular-nums">
-                                    Étape {step + 1} sur {STEPS.length}
+                            <div className="text-[11px] font-medium text-[#6B6056] flex items-center gap-1 mt-0.5 truncate">
+                                <span className="font-semibold text-[#5A0A0A] tabular-nums shrink-0">
+                                    Étape {step + 1}/5
                                 </span>
-                                <span className="text-xs font-semibold text-stone-800">
-                                    {STEPS[step].label}
-                                </span>
-                            </div>
-                            <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                                {STEPS.map((s) => {
-                                    const isActive = step === s.id;
-                                    const isCompleted = step > s.id;
-                                    const isReachable = s.id <= maxReachedStep && s.id !== 4;
-                                    return (
-                                        <button
-                                            key={s.id}
-                                            type="button"
-                                            disabled={!isReachable && !isActive}
-                                            onClick={() => {
-                                                if (isReachable) goToStep(s.id);
-                                            }}
-                                            className={`group flex flex-col items-start text-left rounded-lg px-2 py-2 sm:px-3 sm:py-2.5 min-h-[44px] transition-colors ${
-                                                isActive
-                                                    ? "bg-[#6f0e0e] text-white"
-                                                    : isCompleted
-                                                    ? "bg-stone-100 text-stone-900 hover:bg-stone-200 cursor-pointer"
-                                                    : "bg-stone-50 text-stone-400 cursor-not-allowed"
-                                            }`}
-                                            aria-current={isActive ? "step" : undefined}
-                                        >
-                                            <span className="flex items-center gap-1 text-[11px] font-semibold tabular-nums leading-none">
-                                                {isCompleted ? (
-                                                    <Check
-                                                        className="w-3.5 h-3.5 text-emerald-700 shrink-0"
-                                                        aria-hidden="true"
-                                                    />
-                                                ) : (
-                                                    <span>0{s.id + 1}</span>
-                                                )}
-                                            </span>
-                                            <span className="hidden sm:block text-xs font-semibold mt-1 truncate w-full">
-                                                {s.shortLabel}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
+                                <span aria-hidden="true">·</span>
+                                <span className="truncate">{STEPS[step].label}</span>
                             </div>
                         </div>
                     </div>
+                    <CurrencySelector compact idSuffix="mobile" />
+                </div>
+                <div
+                    className="mt-1.5 h-1 w-full rounded-full bg-[#E6E2DC] overflow-hidden"
+                    role="progressbar"
+                    aria-valuenow={step + 1}
+                    aria-valuemin={1}
+                    aria-valuemax={STEPS.length}
+                >
+                    <div
+                        className="h-full rounded-full bg-[#5A0A0A] transition-all duration-300"
+                        style={{
+                            width: `${((step + 1) / STEPS.length) * 100}%`,
+                        }}
+                    />
+                </div>
+            </header>
 
-                    {/* Corps de l'étape active */}
-                    <div className="p-4 sm:p-8">
-                        {/* STEP 0 : DATES & NOMBRE DE CHAMBRES */}
-                        {step === 0 && (
-                            <div className="space-y-6">
-                                <div>
-                                    <h3 className="text-lg sm:text-xl font-bold text-[#040618] mb-1">
-                                        1. Dates du séjour et chambres
-                                    </h3>
-                                    <p className="text-sm text-stone-500 m-0">
-                                        Arrivée à partir de 14h00 · Départ avant 11h00
-                                    </p>
-                                </div>
+            {/* En-tête Desktop Condensé + Stepper Horizontal (shrink-0) */}
+            <header className="hidden lg:block shrink-0 mb-3">
+                <div className="flex items-center justify-between gap-4 pb-2.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <Link
+                            href="/"
+                            aria-label="Retour au site de l'hôtel"
+                            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl border border-[#E6E2DC] bg-white text-xs font-semibold text-[#1C1714] hover:border-[#8F6516] transition shrink-0 text-decoration-none"
+                        >
+                            <Home className="w-3.5 h-3.5 text-[#5A0A0A]" aria-hidden="true" />
+                            <span>Accueil</span>
+                        </Link>
+                        <h1 className="font-booking-serif text-xl xl:text-2xl font-bold text-[#1C1714] m-0 tracking-tight truncate">
+                            Hôtel Le Pays · Sendou — Système de réservation
+                        </h1>
+                        {offerSlugLabel && !selectedOffer && (
+                            <span className="text-xs text-[#6B6056] truncate">
+                                ({offerSlugLabel})
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                        {selectedOffer && (
+                            <div className="inline-flex items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3 min-h-[38px] text-xs text-[#1C1714]">
+                                <Sparkles
+                                    className="w-3.5 h-3.5 text-[#5A0A0A] shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span className="font-semibold truncate max-w-[150px]">
+                                    {selectedOffer.title}
+                                </span>
+                                <span className="font-bold text-[#5A0A0A] tabular-nums">
+                                    {formatConverted(selectedOffer.price)}
+                                </span>
+                                <Link
+                                    href="/pricing/"
+                                    className="ml-1 text-[11px] font-semibold text-[#5A0A0A] underline hover:opacity-80 text-decoration-none"
+                                >
+                                    Changer
+                                </Link>
+                            </div>
+                        )}
+                        <CurrencySelector compact idSuffix="desktop" />
+                    </div>
+                </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <label
-                                            htmlFor="arrival"
-                                            className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-2"
-                                        >
-                                            <Calendar
-                                                className="w-4 h-4 text-[#6f0e0e]"
-                                                aria-hidden="true"
-                                            />
-                                            <span>Date et heure d&apos;arrivée</span>
-                                        </label>
-                                        <input
-                                            id="arrival"
-                                            type="datetime-local"
-                                            className="w-full min-h-[48px] rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 focus:outline-none focus:border-[#6f0e0e] focus:ring-2 focus:ring-[#6f0e0e]/15"
-                                            value={
-                                                form.arrival
-                                                    ? toDatetimeLocal(form.arrival)
-                                                    : ""
-                                            }
-                                            onChange={(e) => {
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    arrival: parseDatetimeLocal(
-                                                        e.target.value
-                                                    ),
-                                                }));
-                                                setErrorsStep1((prev) => ({
-                                                    ...prev,
-                                                    arrival: "",
-                                                }));
-                                            }}
-                                            min={minArrivalStr}
-                                        />
-                                        <p className="text-xs text-stone-500 mt-1.5 mb-0 flex items-center gap-1.5">
-                                            <Clock
-                                                className="w-3.5 h-3.5 text-stone-400 shrink-0"
-                                                aria-hidden="true"
-                                            />
-                                            <span>
-                                                Minimum {MIN_ADVANCE_HOURS}h à l&apos;avance
-                                                pour une arrivée aujourd&apos;hui
-                                            </span>
+                {/* Stepper horizontal compact 5 étapes */}
+                <nav
+                    aria-label="Étapes de réservation"
+                    className="grid grid-cols-5 gap-2"
+                >
+                    {STEPS.map((s) => {
+                        const isActive = step === s.id;
+                        const isCompleted = step > s.id;
+                        const isReachable = s.id <= maxReachedStep && s.id !== 4;
+                        return (
+                            <button
+                                key={s.id}
+                                type="button"
+                                disabled={!isReachable && !isActive}
+                                onClick={() => {
+                                    if (isReachable) goToStep(s.id);
+                                }}
+                                aria-current={isActive ? "step" : undefined}
+                                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all ${
+                                    isActive
+                                        ? "bg-[#5A0A0A] border-[#5A0A0A] text-white shadow-xs"
+                                        : isCompleted
+                                        ? "bg-white border-[#E6E2DC] text-[#1C1714] hover:border-[#8F6516] cursor-pointer"
+                                        : "bg-white/60 border-[#E6E2DC] text-[#8A7F74] cursor-not-allowed"
+                                }`}
+                            >
+                                <span
+                                    className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold tabular-nums shrink-0 ${
+                                        isActive
+                                            ? "bg-white/15 text-white"
+                                            : isCompleted
+                                            ? "bg-emerald-50 text-emerald-700"
+                                            : "bg-[#FAF8F5] text-[#8A7F74]"
+                                    }`}
+                                >
+                                    {isCompleted ? (
+                                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                    ) : (
+                                        s.code
+                                    )}
+                                </span>
+                                <span className="text-xs font-semibold truncate">
+                                    {s.shortLabel}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </nav>
+            </header>
+
+            {/* Bannière Offre compacte sur Mobile uniquement */}
+            {selectedOffer && (
+                <div
+                    className="lg:hidden shrink-0 mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/85 px-3 py-1.5 text-xs text-[#1C1714]"
+                    role="status"
+                >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <Sparkles
+                            className="w-3.5 h-3.5 text-[#5A0A0A] shrink-0"
+                            aria-hidden="true"
+                        />
+                        <div className="truncate">
+                            <span className="font-semibold">{selectedOffer.title}</span>
+                            <span className="mx-1 text-[#8A7F74]">·</span>
+                            <span className="font-bold text-[#5A0A0A] tabular-nums">
+                                {formatConverted(selectedOffer.price)}
+                            </span>
+                        </div>
+                    </div>
+                    <Link
+                        href="/pricing/"
+                        className="inline-flex items-center justify-center min-h-[30px] px-2 rounded-lg border border-[#E6E2DC] bg-white text-[11px] font-semibold text-[#1C1714] shrink-0 text-decoration-none"
+                    >
+                        Changer
+                    </Link>
+                </div>
+            )}
+
+            {/* Corps Principal plein écran : 65% Formulaire / 35% Récapitulatif */}
+            <div className="py-2 lg:py-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 flex-1 min-h-0 items-stretch">
+                {/* Colonne Principale : Carte Blanche Pleine Hauteur */}
+                <div className="lg:col-span-8 flex flex-col min-h-0">
+                    <div className="bg-white rounded-2xl border border-[#E6E2DC] shadow-[0_1px_4px_rgba(28,23,20,0.05)] flex flex-col flex-1 min-h-0 overflow-hidden">
+                        {/* Zone de contenu optimisée zéro-scroll */}
+                        <div
+                            ref={stepBodyRef}
+                            className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-5 lg:px-6 lg:py-5 flex flex-col justify-between"
+                        >
+                            {/* STEP 0 : DATES & NOMBRE DE CHAMBRES */}
+                            {step === 0 && (
+                                <div className="space-y-3.5 sm:space-y-4">
+                                    <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 border-b border-[#F0ECE6] pb-2.5">
+                                        <h2 className="font-booking-serif text-base sm:text-lg lg:text-xl font-bold text-[#1C1714] m-0">
+                                            1. Dates du séjour et chambres
+                                        </h2>
+                                        <p className="text-[11px] sm:text-xs text-[#6B6056] m-0">
+                                            Arrivée dès 14h00 · Départ avant 11h00
                                         </p>
-                                        {errorsStep1.arrival && (
-                                            <p
-                                                role="alert"
-                                                className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
-                                            >
-                                                <AlertCircle
-                                                    className="w-4 h-4 shrink-0"
-                                                    aria-hidden="true"
-                                                />
-                                                <span>{errorsStep1.arrival}</span>
-                                            </p>
-                                        )}
                                     </div>
 
-                                    <div>
-                                        <label
-                                            htmlFor="departure"
-                                            className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-2"
-                                        >
-                                            <Calendar
-                                                className="w-4 h-4 text-[#6f0e0e]"
-                                                aria-hidden="true"
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div>
+                                            <label
+                                                htmlFor="arrival"
+                                                className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-1"
+                                            >
+                                                <Calendar
+                                                    className="w-4 h-4 text-[#5A0A0A]"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>Date et heure d&apos;arrivée</span>
+                                            </label>
+                                            <input
+                                                id="arrival"
+                                                type="datetime-local"
+                                                className="w-full min-h-[44px] rounded-xl border border-[#E6E2DC] bg-white px-3 py-1.5 text-sm sm:text-base text-[#1C1714] focus:outline-none focus:border-[#5A0A0A] focus:ring-2 focus:ring-[#5A0A0A]/15"
+                                                value={
+                                                    form.arrival
+                                                        ? toDatetimeLocal(form.arrival)
+                                                        : ""
+                                                }
+                                                onChange={(e) => {
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        arrival: parseDatetimeLocal(
+                                                            e.target.value
+                                                        ),
+                                                    }));
+                                                    setErrorsStep1((prev) => ({
+                                                        ...prev,
+                                                        arrival: "",
+                                                    }));
+                                                }}
+                                                min={minArrivalStr}
                                             />
-                                            <span>Date et heure de départ</span>
-                                        </label>
-                                        <input
-                                            id="departure"
-                                            type="datetime-local"
-                                            className="w-full min-h-[48px] rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 focus:outline-none focus:border-[#6f0e0e] focus:ring-2 focus:ring-[#6f0e0e]/15"
-                                            value={
-                                                form.departure
-                                                    ? toDatetimeLocal(form.departure)
-                                                    : ""
-                                            }
-                                            onChange={(e) => {
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    departure: parseDatetimeLocal(
-                                                        e.target.value
-                                                    ),
-                                                }));
-                                                setErrorsStep1((prev) => ({
-                                                    ...prev,
-                                                    departure: "",
-                                                }));
-                                            }}
-                                            min={
-                                                form.arrival
-                                                    ? toDatetimeLocal(
-                                                          new Date(
-                                                              form.arrival.getTime() +
-                                                                  MIN_ADVANCE_HOURS *
-                                                                      60 *
-                                                                      60 *
-                                                                      1000
-                                                          )
-                                                      )
-                                                    : undefined
-                                            }
-                                        />
-                                        {form.arrival && form.departure && (
-                                            <p className="text-xs font-medium text-emerald-700 mt-1.5 mb-0 flex items-center gap-1.5 tabular-nums">
-                                                <Moon
-                                                    className="w-3.5 h-3.5 shrink-0"
+                                            <p className="text-[11px] text-[#6B6056] mt-1 mb-0 flex items-center gap-1">
+                                                <Clock
+                                                    className="w-3 h-3 text-[#8F6516] shrink-0"
                                                     aria-hidden="true"
                                                 />
                                                 <span>
-                                                    Durée estimée : {nights} nuit
-                                                    {nights > 1 ? "s" : ""}
+                                                    Min. {MIN_ADVANCE_HOURS}h à l&apos;avance
+                                                    aujourd&apos;hui
                                                 </span>
                                             </p>
-                                        )}
-                                        {errorsStep1.departure && (
-                                            <p
-                                                role="alert"
-                                                className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
+                                            {errorsStep1.arrival && (
+                                                <p
+                                                    role="alert"
+                                                    className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
+                                                >
+                                                    <AlertCircle
+                                                        className="w-3.5 h-3.5 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>{errorsStep1.arrival}</span>
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label
+                                                htmlFor="departure"
+                                                className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-1"
                                             >
-                                                <AlertCircle
-                                                    className="w-4 h-4 shrink-0"
+                                                <Calendar
+                                                    className="w-4 h-4 text-[#5A0A0A]"
                                                     aria-hidden="true"
                                                 />
-                                                <span>{errorsStep1.departure}</span>
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {/* Nombre de chambres - Contrôle tactile */}
-                                <div className="pt-4 border-t border-stone-200">
-                                    <label
-                                        htmlFor="numRooms"
-                                        className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-3"
-                                    >
-                                        <BedDouble
-                                            className="w-4 h-4 text-[#6f0e0e]"
-                                            aria-hidden="true"
-                                        />
-                                        <span>Nombre de chambres (1 à 10)</span>
-                                    </label>
-                                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                                        <div className="inline-flex items-center justify-between sm:justify-start rounded-xl border border-stone-300 bg-stone-50 p-1">
-                                            <button
-                                                type="button"
-                                                aria-label="Retirer une chambre"
-                                                onClick={() =>
-                                                    updateNumRooms(form.numRooms - 1)
-                                                }
-                                                disabled={form.numRooms <= 1}
-                                                className="w-11 h-11 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-stone-800 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                            >
-                                                <Minus className="w-4 h-4" />
-                                            </button>
+                                                <span>Date et heure de départ</span>
+                                            </label>
                                             <input
-                                                id="numRooms"
-                                                type="number"
-                                                min={1}
-                                                max={20}
-                                                className="w-16 text-center bg-transparent text-lg font-bold text-stone-900 tabular-nums focus:outline-none"
-                                                value={form.numRooms}
-                                                onChange={(e) =>
-                                                    updateNumRooms(
-                                                        Number(e.target.value)
-                                                    )
+                                                id="departure"
+                                                type="datetime-local"
+                                                className="w-full min-h-[44px] rounded-xl border border-[#E6E2DC] bg-white px-3 py-1.5 text-sm sm:text-base text-[#1C1714] focus:outline-none focus:border-[#5A0A0A] focus:ring-2 focus:ring-[#5A0A0A]/15"
+                                                value={
+                                                    form.departure
+                                                        ? toDatetimeLocal(form.departure)
+                                                        : ""
+                                                }
+                                                onChange={(e) => {
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        departure: parseDatetimeLocal(
+                                                            e.target.value
+                                                        ),
+                                                    }));
+                                                    setErrorsStep1((prev) => ({
+                                                        ...prev,
+                                                        departure: "",
+                                                    }));
+                                                }}
+                                                min={
+                                                    form.arrival
+                                                        ? toDatetimeLocal(
+                                                              new Date(
+                                                                  form.arrival.getTime() +
+                                                                      MIN_ADVANCE_HOURS *
+                                                                          60 *
+                                                                          60 *
+                                                                          1000
+                                                              )
+                                                          )
+                                                        : undefined
                                                 }
                                             />
-                                            <button
-                                                type="button"
-                                                aria-label="Ajouter une chambre"
-                                                onClick={() =>
-                                                    updateNumRooms(form.numRooms + 1)
-                                                }
-                                                disabled={form.numRooms >= 20}
-                                                className="w-11 h-11 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-stone-800 hover:bg-stone-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                            >
-                                                <Plus className="w-4 h-4" />
-                                            </button>
-                                        </div>
-
-                                        <div className="grid grid-cols-4 gap-2 sm:flex sm:items-center">
-                                            {[1, 2, 3, 4].map((preset) => (
-                                                <button
-                                                    key={preset}
-                                                    type="button"
-                                                    onClick={() =>
-                                                        updateNumRooms(preset)
-                                                    }
-                                                    className={`min-h-[44px] px-3.5 rounded-xl border text-sm font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 ${
-                                                        form.numRooms === preset
-                                                            ? "bg-[#6f0e0e] border-[#6f0e0e] text-white"
-                                                            : "bg-white border-stone-300 text-stone-700 hover:border-stone-400"
-                                                    }`}
+                                            {form.arrival && form.departure && (
+                                                <p className="text-[11px] font-semibold text-emerald-700 mt-1 mb-0 flex items-center gap-1 tabular-nums">
+                                                    <Moon
+                                                        className="w-3 h-3 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        Durée estimée : {nights} nuit
+                                                        {nights > 1 ? "s" : ""}
+                                                    </span>
+                                                </p>
+                                            )}
+                                            {errorsStep1.departure && (
+                                                <p
+                                                    role="alert"
+                                                    className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
                                                 >
-                                                    {preset} ch.
+                                                    <AlertCircle
+                                                        className="w-3.5 h-3.5 shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>{errorsStep1.departure}</span>
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Nombre de chambres : stepper + raccourcis rapides */}
+                                    <div className="pt-3 border-t border-[#F0ECE6]">
+                                        <label
+                                            htmlFor="numRooms"
+                                            className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-2"
+                                        >
+                                            <BedDouble
+                                                className="w-4 h-4 text-[#5A0A0A]"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Nombre de chambres (1 à 10)</span>
+                                        </label>
+                                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                            <div className="inline-flex items-center justify-between sm:justify-start rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] p-1">
+                                                <button
+                                                    type="button"
+                                                    aria-label="Retirer une chambre"
+                                                    onClick={() =>
+                                                        updateNumRooms(form.numRooms - 1)
+                                                    }
+                                                    disabled={form.numRooms <= 1}
+                                                    className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] hover:bg-[#FAF8F5] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                                                >
+                                                    <Minus className="w-4 h-4" />
                                                 </button>
-                                            ))}
+                                                <input
+                                                    id="numRooms"
+                                                    type="number"
+                                                    min={1}
+                                                    max={20}
+                                                    className="w-14 text-center bg-transparent text-base font-bold text-[#1C1714] tabular-nums focus:outline-none"
+                                                    value={form.numRooms}
+                                                    onChange={(e) =>
+                                                        updateNumRooms(
+                                                            Number(e.target.value)
+                                                        )
+                                                    }
+                                                />
+                                                <button
+                                                    type="button"
+                                                    aria-label="Ajouter une chambre"
+                                                    onClick={() =>
+                                                        updateNumRooms(form.numRooms + 1)
+                                                    }
+                                                    disabled={form.numRooms >= 20}
+                                                    className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] hover:bg-[#FAF8F5] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                                                >
+                                                    <Plus className="w-4 h-4" />
+                                                </button>
+                                            </div>
+
+                                            <div className="grid grid-cols-4 gap-1.5 sm:flex sm:items-center">
+                                                {[1, 2, 3, 4].map((preset) => (
+                                                    <button
+                                                        key={preset}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            updateNumRooms(preset)
+                                                        }
+                                                        className={`min-h-[42px] px-3 rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition active:scale-[0.98] whitespace-nowrap shrink-0 ${
+                                                            form.numRooms === preset
+                                                                ? "bg-[#5A0A0A] border-[#5A0A0A] text-white"
+                                                                : "bg-white border-[#E6E2DC] text-[#1C1714] hover:border-[#8F6516]"
+                                                        }`}
+                                                    >
+                                                        {preset} ch.
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
+                            )}
 
-                                <div className="hidden lg:flex items-center justify-end pt-4 border-t border-stone-200">
-                                    <button
-                                        type="button"
-                                        onClick={validateStep1}
-                                        className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-[#6f0e0e] text-white text-sm font-semibold hover:bg-[#580b0b] transition-colors whitespace-nowrap"
-                                    >
-                                        <span>Choisir les chambres</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                            {/* STEP 1 : CONFIGURATION DES CHAMBRES */}
+                            {step === 1 && activeRoom && (
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0ECE6] pb-2">
+                                        <div>
+                                            <h2 className="font-booking-serif text-base sm:text-lg lg:text-xl font-bold text-[#1C1714] m-0">
+                                                2. Choix des chambres
+                                            </h2>
+                                            <p className="text-[11px] sm:text-xs text-[#6B6056] m-0">
+                                                Catégorie, confort et occupants par chambre
+                                            </p>
+                                        </div>
+                                        {getRoomUnitPrice(activeRoomKey, activeRoom) > 0 && (
+                                            <div className="text-sm font-bold text-[#5A0A0A] tabular-nums">
+                                                {formatConverted(
+                                                    getRoomUnitPrice(
+                                                        activeRoomKey,
+                                                        activeRoom
+                                                    )
+                                                )}
+                                                <span className="text-xs font-normal text-[#6B6056]">
+                                                    {" "}
+                                                    / nuit
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
 
-                        {/* STEP 1 : DÉTAILS CHAMBRES */}
-                        {step === 1 && (
-                            <div className="space-y-6">
-                                <div>
-                                    <h3 className="text-lg sm:text-xl font-bold text-[#040618] mb-1">
-                                        2. Configuration des chambres
-                                    </h3>
-                                    <p className="text-sm text-stone-500 m-0">
-                                        Sélectionnez la catégorie, le confort et le
-                                        nombre d&apos;occupants pour chaque chambre.
-                                    </p>
-                                </div>
+                                    {roomKeys.length > 1 && (
+                                        <div
+                                            role="tablist"
+                                            aria-label="Sélectionner une chambre à configurer"
+                                            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none"
+                                        >
+                                            {roomKeys.map((k, idx) => {
+                                                const r = form.rooms[k];
+                                                const activeTab = idx === safeRoomIndex;
+                                                const hasErr = Boolean(errorsStep2[k]);
+                                                const isReady = Boolean(
+                                                    r.type &&
+                                                        (r.type === "suite" || r.clim)
+                                                );
+                                                return (
+                                                    <button
+                                                        key={k}
+                                                        type="button"
+                                                        role="tab"
+                                                        aria-selected={activeTab}
+                                                        onClick={() =>
+                                                            setActiveRoomIndex(idx)
+                                                        }
+                                                        className={`inline-flex items-center gap-1.5 min-h-[38px] px-2.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition ${
+                                                            activeTab
+                                                                ? "bg-[#5A0A0A] border-[#5A0A0A] text-white"
+                                                                : hasErr
+                                                                ? "bg-red-50 border-red-300 text-red-800"
+                                                                : "bg-[#FAF8F5] border-[#E6E2DC] text-[#1C1714] hover:border-[#8F6516]"
+                                                        }`}
+                                                    >
+                                                        <span>Chambre {idx + 1}</span>
+                                                        {isReady && !hasErr && (
+                                                            <Check
+                                                                className={`w-3.5 h-3.5 ${
+                                                                    activeTab
+                                                                        ? "text-white"
+                                                                        : "text-emerald-700"
+                                                                }`}
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                        {hasErr && (
+                                                            <AlertCircle
+                                                                className={`w-3.5 h-3.5 ${
+                                                                    activeTab
+                                                                        ? "text-white"
+                                                                        : "text-red-600"
+                                                                }`}
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
 
-                                <div className="divide-y divide-stone-200">
-                                    {Object.keys(form.rooms).map((key, i) => {
-                                        const room = form.rooms[key];
+                                    {(() => {
+                                        const room = activeRoom;
+                                        const key = activeRoomKey;
                                         const config = ROOM_TYPES.find(
                                             (t) => t.value === room.type
                                         );
                                         const isOfferLocked = Boolean(
                                             selectedOffer && key === "room1"
                                         );
-                                        const unitPrice = getRoomUnitPrice(
-                                            key,
-                                            room
-                                        );
                                         const roomErr = errorsStep2[key];
 
                                         return (
-                                            <div
-                                                key={key}
-                                                className={`${i > 0 ? "pt-6" : ""} ${
-                                                    i < Object.keys(form.rooms).length - 1
-                                                        ? "pb-6"
-                                                        : ""
-                                                } space-y-4`}
-                                            >
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <div>
-                                                        <h4 className="text-base font-bold text-stone-900 m-0 flex items-center gap-2">
-                                                            <span>Chambre {i + 1}</span>
-                                                            {isOfferLocked && (
-                                                                <Lock
-                                                                    className="w-3.5 h-3.5 text-amber-700"
-                                                                    aria-label="Offre verrouillée"
-                                                                />
-                                                            )}
-                                                        </h4>
-                                                        {isOfferLocked && selectedOffer && (
-                                                            <p className="text-xs text-amber-800 mt-0.5 mb-0">
-                                                                Offre :{" "}
-                                                                {selectedOffer.title} ·{" "}
-                                                                {formatConverted(
-                                                                    selectedOffer.price
-                                                                )}{" "}
-                                                                {selectedOffer.per}
-                                                            </p>
-                                                        )}
+                                            <div className="space-y-2.5 sm:space-y-3">
+                                                {isOfferLocked && selectedOffer && (
+                                                    <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs text-amber-900">
+                                                        <Lock
+                                                            className="w-3.5 h-3.5 shrink-0"
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span>
+                                                            Chambre 1 verrouillée sur l&apos;offre{" "}
+                                                            <strong>
+                                                                {selectedOffer.title}
+                                                            </strong>
+                                                        </span>
                                                     </div>
-                                                    {unitPrice > 0 && (
-                                                        <div className="text-sm font-bold text-[#6f0e0e] tabular-nums">
-                                                            {formatConverted(unitPrice)}
-                                                            <span className="text-xs font-normal text-stone-500">
-                                                                {" "}
-                                                                / nuit
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                </div>
+                                                )}
 
-                                                {/* Sélection visuelle du type */}
+                                                {/* Type de chambre (4 cols desktop, 2x2 mobile) */}
                                                 <div>
-                                                    <span className="block text-xs font-semibold text-stone-600 mb-2">
-                                                        Type de chambre
+                                                    <span className="block text-xs font-semibold text-[#6B6056] mb-1">
+                                                        Type de chambre (Chambre {safeRoomIndex + 1})
                                                     </span>
-                                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                                                         {ROOM_TYPES.map((t) => {
                                                             const active =
                                                                 room.type === t.value;
@@ -1667,9 +1938,7 @@ export default function ReservationForm({
                                                                 <button
                                                                     key={t.value}
                                                                     type="button"
-                                                                    disabled={
-                                                                        isOfferLocked
-                                                                    }
+                                                                    disabled={isOfferLocked}
                                                                     onClick={() =>
                                                                         handleRoomChange(
                                                                             key,
@@ -1677,10 +1946,10 @@ export default function ReservationForm({
                                                                             t.value as RoomParams["type"]
                                                                         )
                                                                     }
-                                                                    className={`min-h-[58px] rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                                                                    className={`min-h-[48px] rounded-xl border px-2.5 py-1.5 text-left transition active:scale-[0.98] ${
                                                                         active
-                                                                            ? "bg-[#6f0e0e] border-[#6f0e0e] text-white"
-                                                                            : "bg-white border-stone-300 text-stone-800 hover:border-stone-400"
+                                                                            ? "bg-[#5A0A0A] border-[#5A0A0A] text-white"
+                                                                            : "bg-white border-[#E6E2DC] text-[#1C1714] hover:border-[#8F6516]"
                                                                     } ${
                                                                         isOfferLocked &&
                                                                         !active
@@ -1688,17 +1957,17 @@ export default function ReservationForm({
                                                                             : ""
                                                                     }`}
                                                                 >
-                                                                    <div className="text-sm font-semibold leading-tight">
+                                                                    <div className="text-xs sm:text-sm font-semibold leading-tight">
                                                                         {t.label.replace(
                                                                             "Chambre ",
                                                                             ""
                                                                         )}
                                                                     </div>
                                                                     <div
-                                                                        className={`text-[11px] mt-1 ${
+                                                                        className={`text-[11px] mt-0.5 ${
                                                                             active
                                                                                 ? "text-white/80"
-                                                                                : "text-stone-500"
+                                                                                : "text-[#6B6056]"
                                                                         }`}
                                                                     >
                                                                         {ROOM_CAPACITY_HINT[
@@ -1712,33 +1981,31 @@ export default function ReservationForm({
                                                     {roomErr?.type && (
                                                         <p
                                                             role="alert"
-                                                            className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
+                                                            className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
                                                         >
-                                                            <AlertCircle className="w-4 h-4 shrink-0" />
+                                                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                                                             <span>{roomErr.type}</span>
                                                         </p>
                                                     )}
                                                 </div>
 
-                                                {/* Sélection du confort */}
+                                                {/* Confort & Tarif (2 colonnes côte à côte même sur mobile) */}
                                                 <div>
-                                                    <span className="block text-xs font-semibold text-stone-600 mb-2">
+                                                    <span className="block text-xs font-semibold text-[#6B6056] mb-1">
                                                         Confort &amp; tarif / nuit
                                                     </span>
                                                     {room.type === "suite" ? (
-                                                        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-4 min-h-[52px]">
-                                                            <div className="flex items-center gap-2.5 text-sm font-semibold text-stone-800">
+                                                        <div className="flex items-center justify-between rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3.5 min-h-[46px]">
+                                                            <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#1C1714]">
                                                                 <Snowflake
-                                                                    className="w-4 h-4 text-[#6f0e0e]"
+                                                                    className="w-4 h-4 text-[#5A0A0A] shrink-0"
                                                                     aria-hidden="true"
                                                                 />
                                                                 <span>
-                                                                    Climatisation +
-                                                                    Piscine &amp; Sport
-                                                                    inclus
+                                                                    Clim + Piscine &amp; Sport inclus
                                                                 </span>
                                                             </div>
-                                                            <span className="text-sm font-bold text-[#6f0e0e] tabular-nums">
+                                                            <span className="text-xs sm:text-sm font-bold text-[#5A0A0A] tabular-nums shrink-0 ml-2">
                                                                 {formatConverted(
                                                                     isOfferLocked &&
                                                                         selectedOffer
@@ -1748,7 +2015,7 @@ export default function ReservationForm({
                                                             </span>
                                                         </div>
                                                     ) : (
-                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                        <div className="grid grid-cols-2 gap-2">
                                                             {(
                                                                 [
                                                                     {
@@ -1794,10 +2061,10 @@ export default function ReservationForm({
                                                                                 opt.val
                                                                             )
                                                                         }
-                                                                        className={`flex items-center justify-between rounded-xl border px-4 min-h-[52px] transition-colors ${
+                                                                        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-xl border px-3 py-1.5 min-h-[48px] text-left transition active:scale-[0.98] ${
                                                                             active
-                                                                                ? "bg-stone-900 border-stone-900 text-white"
-                                                                                : "bg-white border-stone-300 text-stone-800 hover:border-stone-400"
+                                                                                ? "bg-[#1C1714] border-[#1C1714] text-white"
+                                                                                : "bg-white border-[#E6E2DC] text-[#1C1714] hover:border-[#8F6516]"
                                                                         } ${
                                                                             isOfferLocked &&
                                                                             !active
@@ -1805,16 +2072,16 @@ export default function ReservationForm({
                                                                                 : ""
                                                                         }`}
                                                                     >
-                                                                        <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                                                                        <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
                                                                             <IconComp
-                                                                                className="w-4 h-4 shrink-0"
+                                                                                className="w-3.5 h-3.5 shrink-0"
                                                                                 aria-hidden="true"
                                                                             />
                                                                             <span>
                                                                                 {opt.title}
                                                                             </span>
                                                                         </span>
-                                                                        <span className="text-sm font-bold tabular-nums">
+                                                                        <span className="text-xs sm:text-sm font-bold tabular-nums mt-0.5 sm:mt-0">
                                                                             {formatConverted(
                                                                                 opt.price
                                                                             )}
@@ -1827,32 +2094,32 @@ export default function ReservationForm({
                                                     {roomErr?.clim && (
                                                         <p
                                                             role="alert"
-                                                            className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
+                                                            className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
                                                         >
-                                                            <AlertCircle className="w-4 h-4 shrink-0" />
+                                                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                                                             <span>{roomErr.clim}</span>
                                                         </p>
                                                     )}
                                                 </div>
 
-                                                {/* Adultes & Enfants Steppers */}
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                    <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2">
-                                                        <div>
+                                                {/* Compteurs Adultes & Enfants */}
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-1.5">
+                                                        <div className="flex flex-col gap-0.5 min-w-0">
                                                             <label
                                                                 htmlFor={`${key}-adults`}
-                                                                className="text-sm font-semibold text-stone-800 block m-0"
+                                                                className="text-xs sm:text-sm font-semibold text-[#1C1714] leading-tight m-0"
                                                             >
                                                                 Adultes
                                                             </label>
-                                                            <span className="text-xs text-stone-500">
+                                                            <span className="text-[11px] text-[#6B6056] leading-tight">
                                                                 18 ans et +
                                                             </span>
                                                         </div>
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex items-center gap-1.5 shrink-0">
                                                             <button
                                                                 type="button"
-                                                                aria-label={`Diminuer le nombre d'adultes pour chambre ${i + 1}`}
+                                                                aria-label={`Diminuer le nombre d'adultes pour chambre ${safeRoomIndex + 1}`}
                                                                 onClick={() =>
                                                                     handleRoomChange(
                                                                         key,
@@ -1869,7 +2136,7 @@ export default function ReservationForm({
                                                                     (room.adults || 1) <=
                                                                     1
                                                                 }
-                                                                className="w-11 h-11 rounded-lg bg-white border border-stone-300 flex items-center justify-center text-stone-800 disabled:opacity-40"
+                                                                className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] active:scale-[0.96] disabled:opacity-40 transition"
                                                             >
                                                                 <Minus className="w-4 h-4" />
                                                             </button>
@@ -1877,7 +2144,7 @@ export default function ReservationForm({
                                                                 id={`${key}-adults`}
                                                                 type="number"
                                                                 min={1}
-                                                                className="w-10 text-center bg-transparent text-base font-bold text-stone-900 tabular-nums focus:outline-none"
+                                                                className="w-8 text-center bg-transparent text-sm sm:text-base font-bold text-[#1C1714] tabular-nums focus:outline-none"
                                                                 value={room.adults}
                                                                 onChange={(e) =>
                                                                     handleRoomChange(
@@ -1895,7 +2162,7 @@ export default function ReservationForm({
                                                             />
                                                             <button
                                                                 type="button"
-                                                                aria-label={`Augmenter le nombre d'adultes pour chambre ${i + 1}`}
+                                                                aria-label={`Augmenter le nombre d'adultes pour chambre ${safeRoomIndex + 1}`}
                                                                 onClick={() =>
                                                                     handleRoomChange(
                                                                         key,
@@ -1904,7 +2171,7 @@ export default function ReservationForm({
                                                                             1) + 1
                                                                     )
                                                                 }
-                                                                className="w-11 h-11 rounded-lg bg-white border border-stone-300 flex items-center justify-center text-stone-800"
+                                                                className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] active:scale-[0.96] transition"
                                                             >
                                                                 <Plus className="w-4 h-4" />
                                                             </button>
@@ -1912,22 +2179,22 @@ export default function ReservationForm({
                                                     </div>
 
                                                     {config?.canHaveChildren && (
-                                                        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2">
-                                                            <div>
+                                                        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-1.5">
+                                                            <div className="flex flex-col gap-0.5 min-w-0">
                                                                 <label
                                                                     htmlFor={`${key}-children`}
-                                                                    className="text-sm font-semibold text-stone-800 block m-0"
+                                                                    className="text-xs sm:text-sm font-semibold text-[#1C1714] leading-tight m-0"
                                                                 >
                                                                     Enfants
                                                                 </label>
-                                                                <span className="text-xs text-stone-500">
+                                                                <span className="text-[11px] text-[#6B6056] leading-tight">
                                                                     Moins de 18 ans
                                                                 </span>
                                                             </div>
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex items-center gap-1.5 shrink-0">
                                                                 <button
                                                                     type="button"
-                                                                    aria-label={`Diminuer le nombre d'enfants pour chambre ${i + 1}`}
+                                                                    aria-label={`Diminuer le nombre d'enfants pour chambre ${safeRoomIndex + 1}`}
                                                                     onClick={() =>
                                                                         handleRoomChange(
                                                                             key,
@@ -1945,7 +2212,7 @@ export default function ReservationForm({
                                                                             0) <=
                                                                         0
                                                                     }
-                                                                    className="w-11 h-11 rounded-lg bg-white border border-stone-300 flex items-center justify-center text-stone-800 disabled:opacity-40"
+                                                                    className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] active:scale-[0.96] disabled:opacity-40 transition"
                                                                 >
                                                                     <Minus className="w-4 h-4" />
                                                                 </button>
@@ -1953,7 +2220,7 @@ export default function ReservationForm({
                                                                     id={`${key}-children`}
                                                                     type="number"
                                                                     min={0}
-                                                                    className="w-10 text-center bg-transparent text-base font-bold text-stone-900 tabular-nums focus:outline-none"
+                                                                    className="w-8 text-center bg-transparent text-sm sm:text-base font-bold text-[#1C1714] tabular-nums focus:outline-none"
                                                                     value={room.children}
                                                                     onChange={(e) =>
                                                                         handleRoomChange(
@@ -1972,7 +2239,7 @@ export default function ReservationForm({
                                                                 />
                                                                 <button
                                                                     type="button"
-                                                                    aria-label={`Augmenter le nombre d'enfants pour chambre ${i + 1}`}
+                                                                    aria-label={`Augmenter le nombre d'enfants pour chambre ${safeRoomIndex + 1}`}
                                                                     onClick={() =>
                                                                         handleRoomChange(
                                                                             key,
@@ -1982,7 +2249,7 @@ export default function ReservationForm({
                                                                                 1
                                                                         )
                                                                     }
-                                                                    className="w-11 h-11 rounded-lg bg-white border border-stone-300 flex items-center justify-center text-stone-800"
+                                                                    className="w-10 h-10 rounded-lg bg-white border border-[#E6E2DC] flex items-center justify-center text-[#1C1714] active:scale-[0.96] transition"
                                                                 >
                                                                     <Plus className="w-4 h-4" />
                                                                 </button>
@@ -1994,115 +2261,86 @@ export default function ReservationForm({
                                                 {roomErr?.cap && (
                                                     <p
                                                         role="alert"
-                                                        className="mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
+                                                        className="mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
                                                     >
-                                                        <AlertCircle className="w-4 h-4 shrink-0" />
+                                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                                                         <span>{roomErr.cap}</span>
                                                     </p>
                                                 )}
                                             </div>
                                         );
-                                    })}
+                                    })()}
                                 </div>
+                            )}
 
-                                <div className="hidden lg:flex items-center justify-between pt-4 border-t border-stone-200">
-                                    <button
-                                        type="button"
-                                        onClick={() => goToStep(0)}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 transition-colors"
-                                    >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span>Retour</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={validateStep2}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-[#6f0e0e] text-white text-sm font-semibold hover:bg-[#580b0b] transition-colors"
-                                    >
-                                        <span>Options &amp; Extras</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                            {/* STEP 2 : EXTRAS (Compteur inline pour zéro expansion verticale) */}
+                            {step === 2 && (
+                                <div className="space-y-2.5 sm:space-y-3">
+                                    <div className="border-b border-[#F0ECE6] pb-2">
+                                        <h2 className="font-booking-serif text-base sm:text-lg lg:text-xl font-bold text-[#1C1714] m-0">
+                                            3. Options &amp; Services complémentaires
+                                        </h2>
+                                        <p className="text-[11px] sm:text-xs text-[#6B6056] m-0 mt-0.5">
+                                            Réglés sur place à votre convenance, sans majorer votre proforma chambre.
+                                        </p>
+                                    </div>
 
-                        {/* STEP 2 : EXTRAS */}
-                        {step === 2 && (
-                            <div className="space-y-6">
-                                <div>
-                                    <h3 className="text-lg sm:text-xl font-bold text-[#040618] mb-1">
-                                        3. Options &amp; Services complémentaires
-                                    </h3>
-                                    <p className="text-sm text-stone-500 m-0">
-                                        Les options choisies ici sont réglées sur place à
-                                        votre convenance, sans majorer votre proforma
-                                        chambre.
-                                    </p>
-                                </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        {extrasList.map((ex) => {
+                                            const isIncludedBySuite =
+                                                hasSuite &&
+                                                (ex.name === "Piscine" ||
+                                                    ex.name === "Salle de sport");
+                                            const checked = isIncludedBySuite
+                                                ? true
+                                                : form.extras.includes(ex.name);
+                                            const qty = Math.max(
+                                                1,
+                                                extrasQty[ex.name] ?? totalPeople
+                                            );
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {extrasList.map((ex) => {
-                                        const isIncludedBySuite =
-                                            hasSuite &&
-                                            (ex.name === "Piscine" ||
-                                                ex.name === "Salle de sport");
-                                        const checked = isIncludedBySuite
-                                            ? true
-                                            : form.extras.includes(ex.name);
-                                        const qty = Math.max(
-                                            1,
-                                            extrasQty[ex.name] ?? totalPeople
-                                        );
-
-                                        return (
-                                            <div
-                                                key={ex.name}
-                                                className={`rounded-xl border p-3.5 transition-colors ${
-                                                    checked
-                                                        ? "border-[#6f0e0e] bg-[#6f0e0e]/[0.03]"
-                                                        : "border-stone-200 bg-white hover:border-stone-300"
-                                                }`}
-                                            >
-                                                <label
-                                                    htmlFor={`extra-${ex.name}`}
-                                                    className={`flex items-start gap-3 m-0 min-h-[44px] ${
-                                                        isIncludedBySuite
-                                                            ? "cursor-default"
-                                                            : "cursor-pointer"
+                                            return (
+                                                <div
+                                                    key={ex.name}
+                                                    className={`rounded-xl border px-3 py-2 transition flex items-center justify-between gap-2 min-h-[48px] ${
+                                                        checked
+                                                            ? "border-[#5A0A0A] bg-[#5A0A0A]/[0.03]"
+                                                            : "border-[#E6E2DC] bg-white hover:border-[#8F6516]"
                                                     }`}
                                                 >
-                                                    <input
-                                                        id={`extra-${ex.name}`}
-                                                        type="checkbox"
-                                                        className="mt-1 h-5 w-5 rounded border-stone-300 accent-[#6f0e0e] shrink-0"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            toggleExtra(ex.name)
-                                                        }
-                                                        disabled={isIncludedBySuite}
-                                                    />
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="text-sm font-semibold text-stone-900 leading-snug">
-                                                            {ex.name}
+                                                    <label
+                                                        htmlFor={`extra-${ex.name}`}
+                                                        className={`flex items-center gap-2.5 m-0 flex-1 min-w-0 ${
+                                                            isIncludedBySuite
+                                                                ? "cursor-default"
+                                                                : "cursor-pointer"
+                                                        }`}
+                                                    >
+                                                        <input
+                                                            id={`extra-${ex.name}`}
+                                                            type="checkbox"
+                                                            className="h-4.5 w-4.5 rounded border-[#E6E2DC] accent-[#5A0A0A] shrink-0"
+                                                            checked={checked}
+                                                            onChange={() =>
+                                                                toggleExtra(ex.name)
+                                                            }
+                                                            disabled={isIncludedBySuite}
+                                                        />
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="text-xs sm:text-sm font-semibold text-[#1C1714] leading-tight truncate">
+                                                                {ex.name}
+                                                            </div>
+                                                            <div className="text-[11px] text-[#6B6056] mt-0.5 tabular-nums truncate">
+                                                                {isIncludedBySuite
+                                                                    ? "Inclus avec votre Suite"
+                                                                    : `${formatConverted(ex.price)} / pers. · Sur place`}
+                                                            </div>
                                                         </div>
-                                                        <div className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                                                            {isIncludedBySuite
-                                                                ? "Inclus avec votre Suite"
-                                                                : `${formatConverted(ex.price)} / pers. · Payé sur place`}
-                                                        </div>
-                                                    </div>
-                                                </label>
+                                                    </label>
 
-                                                {!isIncludedBySuite &&
-                                                    form.extras.includes(ex.name) && (
-                                                        <div className="mt-3 pt-2.5 border-t border-stone-200/80 flex items-center justify-between gap-2">
-                                                            <label
-                                                                htmlFor={`qty-${ex.name}`}
-                                                                className="text-xs font-medium text-stone-600 m-0"
-                                                            >
-                                                                Personnes
-                                                            </label>
-                                                            <div className="inline-flex items-center gap-1.5">
+                                                    {!isIncludedBySuite &&
+                                                        form.extras.includes(ex.name) && (
+                                                            <div className="inline-flex items-center gap-1 shrink-0">
                                                                 <button
                                                                     type="button"
                                                                     aria-label={`Moins de personnes pour ${ex.name}`}
@@ -2113,15 +2351,16 @@ export default function ReservationForm({
                                                                         )
                                                                     }
                                                                     disabled={qty <= 1}
-                                                                    className="w-10 h-10 rounded-lg border border-stone-300 bg-white flex items-center justify-center text-stone-800 disabled:opacity-40"
+                                                                    className="w-8 h-8 rounded-lg border border-[#E6E2DC] bg-white flex items-center justify-center text-[#1C1714] disabled:opacity-40"
                                                                 >
-                                                                    <Minus className="w-3.5 h-3.5" />
+                                                                    <Minus className="w-3 h-3" />
                                                                 </button>
                                                                 <input
                                                                     id={`qty-${ex.name}`}
                                                                     type="number"
                                                                     min={1}
-                                                                    className="w-10 text-center bg-transparent text-sm font-bold text-stone-900 tabular-nums focus:outline-none"
+                                                                    aria-label={`Nombre de personnes pour ${ex.name}`}
+                                                                    className="w-7 text-center bg-transparent text-xs font-bold text-[#1C1714] tabular-nums focus:outline-none"
                                                                     value={qty}
                                                                     onChange={(e) =>
                                                                         setExtraQty(
@@ -2142,695 +2381,536 @@ export default function ReservationForm({
                                                                             qty + 1
                                                                         )
                                                                     }
-                                                                    className="w-10 h-10 rounded-lg border border-stone-300 bg-white flex items-center justify-center text-stone-800"
+                                                                    className="w-8 h-8 rounded-lg border border-[#E6E2DC] bg-white flex items-center justify-center text-[#1C1714]"
                                                                 >
-                                                                    <Plus className="w-3.5 h-3.5" />
+                                                                    <Plus className="w-3 h-3" />
                                                                 </button>
                                                             </div>
-                                                        </div>
-                                                    )}
+                                                        )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* STEP 3 : COORDONNÉES CLIENT */}
+                            {step === 3 && (
+                                <div className="space-y-3 sm:space-y-4">
+                                    <div className="border-b border-[#F0ECE6] pb-2">
+                                        <h2 className="font-booking-serif text-base sm:text-lg lg:text-xl font-bold text-[#1C1714] m-0">
+                                            4. Vos coordonnées
+                                        </h2>
+                                        <p className="text-[11px] sm:text-xs text-[#6B6056] m-0 mt-0.5">
+                                            Votre facture proforma et votre code de suivi seront transmis à cette adresse.
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-2.5 sm:space-y-3.5">
+                                        <div>
+                                            <label
+                                                htmlFor="client-name"
+                                                className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-1"
+                                            >
+                                                <User
+                                                    className="w-4 h-4 text-[#5A0A0A]"
+                                                    aria-hidden="true"
+                                                />
+                                                <span>Nom complet</span>
+                                            </label>
+                                            <input
+                                                id="client-name"
+                                                type="text"
+                                                autoComplete="name"
+                                                className="w-full min-h-[44px] rounded-xl border border-[#E6E2DC] bg-white px-3.5 py-2 text-sm sm:text-base text-[#1C1714] placeholder:text-[#9A8F84] focus:outline-none focus:border-[#5A0A0A] focus:ring-2 focus:ring-[#5A0A0A]/15"
+                                                placeholder="Ex. Moussa Diop"
+                                                value={form.customer.name}
+                                                onChange={(e) =>
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        customer: {
+                                                            ...prev.customer,
+                                                            name: e.target.value,
+                                                        },
+                                                    }))
+                                                }
+                                            />
+                                            {errorsStep4.name && (
+                                                <p
+                                                    role="alert"
+                                                    className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
+                                                >
+                                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>{errorsStep4.name}</span>
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3.5">
+                                            <div>
+                                                <label
+                                                    htmlFor="client-email"
+                                                    className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-1"
+                                                >
+                                                    <Mail
+                                                        className="w-4 h-4 text-[#5A0A0A]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Adresse e-mail</span>
+                                                </label>
+                                                <input
+                                                    id="client-email"
+                                                    type="email"
+                                                    inputMode="email"
+                                                    autoComplete="email"
+                                                    className="w-full min-h-[44px] rounded-xl border border-[#E6E2DC] bg-white px-3.5 py-2 text-sm sm:text-base text-[#1C1714] placeholder:text-[#9A8F84] focus:outline-none focus:border-[#5A0A0A] focus:ring-2 focus:ring-[#5A0A0A]/15"
+                                                    placeholder="exemple@domaine.com"
+                                                    value={form.customer.email}
+                                                    onChange={(e) =>
+                                                        setForm((prev) => ({
+                                                            ...prev,
+                                                            customer: {
+                                                                ...prev.customer,
+                                                                email: e.target.value,
+                                                            },
+                                                        }))
+                                                    }
+                                                />
+                                                {errorsStep4.email && (
+                                                    <p
+                                                        role="alert"
+                                                        className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
+                                                    >
+                                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>{errorsStep4.email}</span>
+                                                    </p>
+                                                )}
                                             </div>
-                                        );
-                                    })}
-                                </div>
 
-                                <div className="hidden lg:flex items-center justify-between pt-4 border-t border-stone-200">
-                                    <button
-                                        type="button"
-                                        onClick={() => goToStep(1)}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 transition-colors"
-                                    >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span>Retour</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => goToStep(3)}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-[#6f0e0e] text-white text-sm font-semibold hover:bg-[#580b0b] transition-colors"
-                                    >
-                                        <span>Vos coordonnées</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                                            <div>
+                                                <label
+                                                    htmlFor="client-phone"
+                                                    className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#1C1714] mb-1"
+                                                >
+                                                    <Phone
+                                                        className="w-4 h-4 text-[#5A0A0A]"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Téléphone</span>
+                                                </label>
+                                                <input
+                                                    id="client-phone"
+                                                    type="tel"
+                                                    inputMode="tel"
+                                                    autoComplete="tel"
+                                                    className="w-full min-h-[44px] rounded-xl border border-[#E6E2DC] bg-white px-3.5 py-2 text-sm sm:text-base text-[#1C1714] placeholder:text-[#9A8F84] focus:outline-none focus:border-[#5A0A0A] focus:ring-2 focus:ring-[#5A0A0A]/15"
+                                                    placeholder="+221 77 000 00 00"
+                                                    value={form.customer.phone}
+                                                    onChange={(e) =>
+                                                        setForm((prev) => ({
+                                                            ...prev,
+                                                            customer: {
+                                                                ...prev.customer,
+                                                                phone: e.target.value,
+                                                            },
+                                                        }))
+                                                    }
+                                                />
+                                                {errorsStep4.phone && (
+                                                    <p
+                                                        role="alert"
+                                                        className="mt-1 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1"
+                                                    >
+                                                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>{errorsStep4.phone}</span>
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
 
-                        {/* STEP 3 : CLIENT */}
-                        {step === 3 && (
-                            <div className="space-y-5">
-                                <div>
-                                    <h3 className="text-lg sm:text-xl font-bold text-[#040618] mb-1">
-                                        4. Vos coordonnées
-                                    </h3>
-                                    <p className="text-sm text-stone-500 m-0">
-                                        Votre facture proforma et votre code de suivi
-                                        seront transmis à cette adresse.
-                                    </p>
-                                </div>
-
-                                <div className="space-y-4">
-                                    <div>
                                         <label
-                                            htmlFor="client-name"
-                                            className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-1.5"
+                                            htmlFor="client-whatsapp"
+                                            className="flex items-center gap-2.5 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3.5 min-h-[46px] cursor-pointer hover:border-[#8F6516] transition m-0"
                                         >
-                                            <User
-                                                className="w-4 h-4 text-[#6f0e0e]"
+                                            <input
+                                                id="client-whatsapp"
+                                                type="checkbox"
+                                                className="h-4.5 w-4.5 rounded border-[#E6E2DC] accent-[#5A0A0A] shrink-0"
+                                                checked={form.customer.whatsapp}
+                                                onChange={(e) =>
+                                                    setForm((prev) => ({
+                                                        ...prev,
+                                                        customer: {
+                                                            ...prev.customer,
+                                                            whatsapp: e.target.checked,
+                                                        },
+                                                    }))
+                                                }
+                                            />
+                                            <MessageCircle
+                                                className="w-4 h-4 text-emerald-700 shrink-0"
                                                 aria-hidden="true"
                                             />
-                                            <span>Nom complet</span>
+                                            <span className="text-xs sm:text-sm font-medium text-[#1C1714]">
+                                                Ce numéro dispose de WhatsApp pour recevoir ma confirmation
+                                            </span>
                                         </label>
-                                        <input
-                                            id="client-name"
-                                            type="text"
-                                            autoComplete="name"
-                                            className="w-full min-h-[48px] rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#6f0e0e] focus:ring-2 focus:ring-[#6f0e0e]/15"
-                                            placeholder="Ex. Moussa Diop"
-                                            value={form.customer.name}
-                                            onChange={(e) =>
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    customer: {
-                                                        ...prev.customer,
-                                                        name: e.target.value,
-                                                    },
-                                                }))
-                                            }
-                                        />
-                                        {errorsStep4.name && (
-                                            <p
-                                                role="alert"
-                                                className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
-                                            >
-                                                <AlertCircle className="w-4 h-4 shrink-0" />
-                                                <span>{errorsStep4.name}</span>
-                                            </p>
-                                        )}
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {submitError && (
+                                        <div
+                                            role="alert"
+                                            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2"
+                                        >
+                                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                            <span>{submitError}</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {/* STEP 4 : FACTURE PROFORMA */}
+                            {step === 4 && (
+                                <div className="space-y-2.5 sm:space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-[#F0ECE6]">
                                         <div>
-                                            <label
-                                                htmlFor="client-email"
-                                                className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-1.5"
-                                            >
-                                                <Mail
-                                                    className="w-4 h-4 text-[#6f0e0e]"
-                                                    aria-hidden="true"
-                                                />
-                                                <span>Adresse e-mail</span>
-                                            </label>
-                                            <input
-                                                id="client-email"
-                                                type="email"
-                                                inputMode="email"
-                                                autoComplete="email"
-                                                className="w-full min-h-[48px] rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#6f0e0e] focus:ring-2 focus:ring-[#6f0e0e]/15"
-                                                placeholder="exemple@domaine.com"
-                                                value={form.customer.email}
-                                                onChange={(e) =>
-                                                    setForm((prev) => ({
-                                                        ...prev,
-                                                        customer: {
-                                                            ...prev.customer,
-                                                            email: e.target.value,
-                                                        },
-                                                    }))
-                                                }
-                                            />
-                                            {errorsStep4.email && (
-                                                <p
-                                                    role="alert"
-                                                    className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
-                                                >
-                                                    <AlertCircle className="w-4 h-4 shrink-0" />
-                                                    <span>{errorsStep4.email}</span>
+                                            <h2 className="font-booking-serif text-base sm:text-lg lg:text-xl font-bold text-[#1C1714] m-0">
+                                                5. Facture Proforma
+                                            </h2>
+                                            {reservationNumber && (
+                                                <p className="text-[11px] sm:text-xs font-mono font-semibold text-[#5A0A0A] m-0 mt-0.5">
+                                                    Réf. {reservationNumber}
                                                 </p>
                                             )}
                                         </div>
+                                        <div className="text-[11px] sm:text-xs font-medium text-[#6B6056] tabular-nums">
+                                            {nights} nuit{nights > 1 ? "s" : ""} ·{" "}
+                                            {Math.max(0, totalPeople)} personne
+                                            {totalPeople > 1 ? "s" : ""}
+                                        </div>
+                                    </div>
 
+                                    {/* Infos client condensées */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] p-2.5 text-xs">
                                         <div>
-                                            <label
-                                                htmlFor="client-phone"
-                                                className="flex items-center gap-2 text-sm font-semibold text-stone-800 mb-1.5"
-                                            >
-                                                <Phone
-                                                    className="w-4 h-4 text-[#6f0e0e]"
-                                                    aria-hidden="true"
-                                                />
-                                                <span>Téléphone</span>
-                                            </label>
-                                            <input
-                                                id="client-phone"
-                                                type="tel"
-                                                inputMode="tel"
-                                                autoComplete="tel"
-                                                className="w-full min-h-[48px] rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#6f0e0e] focus:ring-2 focus:ring-[#6f0e0e]/15"
-                                                placeholder="+221 77 000 00 00"
-                                                value={form.customer.phone}
-                                                onChange={(e) =>
-                                                    setForm((prev) => ({
-                                                        ...prev,
-                                                        customer: {
-                                                            ...prev.customer,
-                                                            phone: e.target.value,
-                                                        },
-                                                    }))
-                                                }
-                                            />
-                                            {errorsStep4.phone && (
-                                                <p
-                                                    role="alert"
-                                                    className="mt-1.5 mb-0 text-xs font-semibold text-red-700 flex items-center gap-1.5"
-                                                >
-                                                    <AlertCircle className="w-4 h-4 shrink-0" />
-                                                    <span>{errorsStep4.phone}</span>
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <label
-                                        htmlFor="client-whatsapp"
-                                        className="flex items-center gap-3 rounded-xl border border-stone-200 bg-stone-50 px-4 min-h-[56px] cursor-pointer hover:border-stone-300 transition-colors m-0"
-                                    >
-                                        <input
-                                            id="client-whatsapp"
-                                            type="checkbox"
-                                            className="h-5 w-5 rounded border-stone-300 accent-[#6f0e0e] shrink-0"
-                                            checked={form.customer.whatsapp}
-                                            onChange={(e) =>
-                                                setForm((prev) => ({
-                                                    ...prev,
-                                                    customer: {
-                                                        ...prev.customer,
-                                                        whatsapp: e.target.checked,
-                                                    },
-                                                }))
-                                            }
-                                        />
-                                        <MessageCircle
-                                            className="w-4 h-4 text-emerald-700 shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="text-sm font-medium text-stone-800">
-                                            Ce numéro dispose de WhatsApp pour recevoir
-                                            ma confirmation
-                                        </span>
-                                    </label>
-                                </div>
-
-                                {submitError && (
-                                    <div
-                                        role="alert"
-                                        className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
-                                    >
-                                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                                        <span>{submitError}</span>
-                                    </div>
-                                )}
-
-                                <div className="hidden lg:flex items-center justify-between pt-4 border-t border-stone-200">
-                                    <button
-                                        type="button"
-                                        onClick={() => goToStep(2)}
-                                        disabled={isVerifying}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 transition-colors disabled:opacity-50"
-                                    >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span>Retour</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={validateStep4}
-                                        disabled={isVerifying}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-[#6f0e0e] text-white text-sm font-semibold hover:bg-[#580b0b] transition-colors disabled:opacity-60"
-                                    >
-                                        <span>
-                                            {isVerifying
-                                                ? "Vérification..."
-                                                : "Générer Facture"}
-                                        </span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* STEP 4 : FACTURE PROFORMA */}
-                        {step === 4 && (
-                            <div className="space-y-6">
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-stone-200">
-                                    <div>
-                                        <h3 className="text-lg sm:text-xl font-bold text-[#040618] mb-0.5">
-                                            5. Facture Proforma
-                                        </h3>
-                                        {reservationNumber && (
-                                            <p className="text-xs font-mono font-semibold text-[#6f0e0e] m-0">
-                                                Réf. {reservationNumber}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="text-xs text-stone-600 tabular-nums">
-                                        {nights} nuit{nights > 1 ? "s" : ""} ·{" "}
-                                        {Math.max(0, totalPeople)} personne
-                                        {totalPeople > 1 ? "s" : ""}
-                                    </div>
-                                </div>
-
-                                {/* Infos client condensées */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
-                                    <div>
-                                        <div className="text-xs text-stone-500">
-                                            Client
-                                        </div>
-                                        <div className="font-semibold text-stone-900">
-                                            {form.customer.name}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="text-xs text-stone-500">
-                                            Contact
-                                        </div>
-                                        <div className="font-medium text-stone-800 break-all">
-                                            {form.customer.phone}
-                                            {form.customer.email
-                                                ? ` · ${form.customer.email}`
-                                                : ""}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="text-xs text-stone-500">
-                                            Séjour
-                                        </div>
-                                        <div className="font-medium text-stone-800 tabular-nums">
-                                            {formatDateShort(form.arrival)} →{" "}
-                                            {formatDateShort(form.departure)}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {selectedOffer && (
-                                    <div className="text-sm text-stone-700 bg-amber-50/70 border border-amber-200 rounded-xl px-4 py-2.5">
-                                        <strong>Offre appliquée :</strong>{" "}
-                                        {selectedOffer.title} (
-                                        {formatConverted(selectedOffer.price)}{" "}
-                                        {selectedOffer.per})
-                                    </div>
-                                )}
-
-                                {/* Vue Mobile en cartes empilées (sans débordement horizontal) */}
-                                <div className="md:hidden space-y-2.5">
-                                    {Object.entries(form.rooms).map(([roomKey, r]) => {
-                                        const pricePerNight = getRoomUnitPrice(
-                                            roomKey,
-                                            r
-                                        );
-                                        const confortLabel = getConfortLabel(r);
-                                        const offerTag =
-                                            selectedOffer && roomKey === "room1"
-                                                ? ` · Offre ${selectedOffer.title}`
-                                                : "";
-                                        return (
-                                            <div
-                                                key={roomKey}
-                                                className="rounded-xl border border-stone-200 bg-white p-3.5 flex items-center justify-between gap-3"
-                                            >
-                                                <div className="min-w-0">
-                                                    <div className="text-sm font-bold text-stone-900">
-                                                        {r.type.toUpperCase()} ·{" "}
-                                                        {confortLabel}
-                                                        {offerTag}
-                                                    </div>
-                                                    <div className="text-xs text-stone-500 mt-0.5 tabular-nums">
-                                                        {r.adults} adulte(s),{" "}
-                                                        {r.children} enfant(s) · {nights}{" "}
-                                                        nuit(s)
-                                                    </div>
-                                                </div>
-                                                <div className="text-sm font-bold text-stone-900 tabular-nums shrink-0">
-                                                    {formatConverted(
-                                                        pricePerNight * nights
-                                                    )}
-                                                </div>
+                                            <div className="text-[10px] uppercase tracking-wider text-[#6B6056]">
+                                                Client
                                             </div>
-                                        );
-                                    })}
-                                    {form.extras.map((name) => {
-                                        const isIncludedBySuite =
-                                            hasSuite &&
-                                            (name === "Piscine" ||
-                                                name === "Salle de sport");
-                                        const qty = Math.max(
-                                            1,
-                                            extrasQty[name] ?? totalPeople
-                                        );
-                                        return (
-                                            <div
-                                                key={name}
-                                                className="rounded-xl border border-stone-200 bg-stone-50 p-3 flex items-center justify-between gap-2 text-xs text-stone-700"
-                                            >
-                                                <span>
-                                                    Extra : <strong>{name}</strong>{" "}
-                                                    {isIncludedBySuite
-                                                        ? "(Inclus suite)"
-                                                        : `(Sur place · ${qty} pers.)`}
+                                            <div className="font-semibold text-[#1C1714] truncate">
+                                                {form.customer.name}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] uppercase tracking-wider text-[#6B6056]">
+                                                Contact
+                                            </div>
+                                            <div className="font-medium text-[#1C1714] truncate">
+                                                {form.customer.phone}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] uppercase tracking-wider text-[#6B6056]">
+                                                Séjour
+                                            </div>
+                                            <div className="font-medium text-[#1C1714] tabular-nums truncate">
+                                                {formatDateShort(form.arrival)} →{" "}
+                                                {formatDateShort(form.departure)}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {selectedOffer && (
+                                        <div className="text-xs text-[#1C1714] bg-amber-50/70 border border-amber-200 rounded-xl px-3 py-1.5">
+                                            <strong>Offre appliquée :</strong>{" "}
+                                            {selectedOffer.title} (
+                                            {formatConverted(selectedOffer.price)}{" "}
+                                            {selectedOffer.per})
+                                        </div>
+                                    )}
+
+                                    {/* Vue Mobile compacte */}
+                                    <div className="md:hidden space-y-1.5">
+                                        {Object.entries(form.rooms).map(([roomKey, r]) => {
+                                            const pricePerNight = getRoomUnitPrice(
+                                                roomKey,
+                                                r
+                                            );
+                                            const confortLabel = getConfortLabel(r);
+                                            return (
+                                                <div
+                                                    key={roomKey}
+                                                    className="rounded-xl border border-[#E6E2DC] bg-white px-3 py-2 flex items-center justify-between gap-2"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="text-xs font-bold text-[#1C1714] truncate">
+                                                            {r.type.toUpperCase()} ·{" "}
+                                                            {confortLabel}
+                                                        </div>
+                                                        <div className="text-[11px] text-[#6B6056] tabular-nums">
+                                                            {r.adults}A/{r.children}E · {nights}{" "}
+                                                            nuit(s)
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-xs font-bold text-[#1C1714] tabular-nums shrink-0">
+                                                        {formatConverted(
+                                                            pricePerNight * nights
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        {form.extras.length > 0 && (
+                                            <div className="rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-1.5 text-[11px] text-[#6B6056]">
+                                                Extras (sur place) :{" "}
+                                                <span className="font-semibold text-[#1C1714]">
+                                                    {form.extras.join(", ")}
                                                 </span>
-                                                <span className="font-semibold">—</span>
                                             </div>
-                                        );
-                                    })}
-                                </div>
+                                        )}
+                                    </div>
 
-                                {/* Vue Tablette / Desktop */}
-                                <div className="hidden md:block overflow-x-auto rounded-xl border border-stone-200">
-                                    <table className="w-full text-sm text-left border-collapse">
-                                        <thead className="bg-stone-100 text-stone-700 text-xs uppercase">
-                                            <tr>
-                                                <th className="py-3 px-4 font-semibold">
-                                                    Désignation
-                                                </th>
-                                                <th className="py-3 px-4 font-semibold text-center">
-                                                    Nuits
-                                                </th>
-                                                <th className="py-3 px-4 font-semibold text-right">
-                                                    Montant HT
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-stone-200">
-                                            {Object.entries(form.rooms).map(
-                                                ([roomKey, r]) => {
-                                                    const pricePerNight =
-                                                        getRoomUnitPrice(roomKey, r);
-                                                    const confortLabel =
-                                                        getConfortLabel(r);
-                                                    const offerTag =
-                                                        selectedOffer &&
-                                                        roomKey === "room1"
-                                                            ? ` — Offre : ${selectedOffer.title}`
-                                                            : "";
+                                    {/* Vue Tablette / Desktop */}
+                                    <div className="hidden md:block overflow-x-auto rounded-xl border border-[#E6E2DC]">
+                                        <table className="w-full text-xs text-left border-collapse">
+                                            <thead className="bg-[#FAF8F5] text-[#6B6056] text-[11px] uppercase">
+                                                <tr>
+                                                    <th className="py-2 px-3 font-semibold">
+                                                        Désignation
+                                                    </th>
+                                                    <th className="py-2 px-3 font-semibold text-center">
+                                                        Nuits
+                                                    </th>
+                                                    <th className="py-2 px-3 font-semibold text-right">
+                                                        Montant HT
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-[#E6E2DC]">
+                                                {Object.entries(form.rooms).map(
+                                                    ([roomKey, r]) => {
+                                                        const pricePerNight =
+                                                            getRoomUnitPrice(roomKey, r);
+                                                        const confortLabel =
+                                                            getConfortLabel(r);
+                                                        const offerTag =
+                                                            selectedOffer &&
+                                                            roomKey === "room1"
+                                                                ? ` — Offre : ${selectedOffer.title}`
+                                                                : "";
+                                                        return (
+                                                            <tr key={roomKey}>
+                                                                <td className="py-2 px-3">
+                                                                    <div className="font-semibold text-[#1C1714]">
+                                                                        {r.type.toUpperCase()}{" "}
+                                                                        ({confortLabel})
+                                                                        {offerTag}
+                                                                    </div>
+                                                                    <div className="text-[11px] text-[#6B6056]">
+                                                                        {r.adults} Adulte(s)
+                                                                        / {r.children}{" "}
+                                                                        Enfant(s)
+                                                                    </div>
+                                                                </td>
+                                                                <td className="py-2 px-3 text-center tabular-nums">
+                                                                    {nights}
+                                                                </td>
+                                                                <td className="py-2 px-3 text-right font-semibold tabular-nums">
+                                                                    {formatConverted(
+                                                                        pricePerNight *
+                                                                            nights
+                                                                    )}
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    }
+                                                )}
+                                                {form.extras.map((name) => {
+                                                    const isIncludedBySuite =
+                                                        hasSuite &&
+                                                        (name === "Piscine" ||
+                                                            name === "Salle de sport");
+                                                    const qty = Math.max(
+                                                        1,
+                                                        extrasQty[name] ?? totalPeople
+                                                    );
+                                                    const label = isIncludedBySuite
+                                                        ? `${name} (Inclus avec la suite)`
+                                                        : `${name} (Sur place) - ${qty} pers.`;
                                                     return (
-                                                        <tr key={roomKey}>
-                                                            <td className="py-3 px-4">
-                                                                <div className="font-semibold text-stone-900">
-                                                                    {r.type.toUpperCase()}{" "}
-                                                                    ({confortLabel})
-                                                                    {offerTag}
-                                                                </div>
-                                                                <div className="text-xs text-stone-500">
-                                                                    {r.adults} Adulte(s)
-                                                                    / {r.children}{" "}
-                                                                    Enfant(s)
-                                                                </div>
+                                                        <tr
+                                                            key={name}
+                                                            className="bg-[#FAF8F5]/70"
+                                                        >
+                                                            <td
+                                                                colSpan={2}
+                                                                className="py-1.5 px-3 text-[#6B6056]"
+                                                            >
+                                                                Extra : {label}
                                                             </td>
-                                                            <td className="py-3 px-4 text-center tabular-nums">
-                                                                {nights}
-                                                            </td>
-                                                            <td className="py-3 px-4 text-right font-semibold tabular-nums">
-                                                                {formatConverted(
-                                                                    pricePerNight *
-                                                                        nights
-                                                                )}
+                                                            <td className="py-1.5 px-3 text-right text-[#8A7F74]">
+                                                                —
                                                             </td>
                                                         </tr>
                                                     );
-                                                }
-                                            )}
-                                            {form.extras.map((name) => {
-                                                const isIncludedBySuite =
-                                                    hasSuite &&
-                                                    (name === "Piscine" ||
-                                                        name === "Salle de sport");
-                                                const qty = Math.max(
-                                                    1,
-                                                    extrasQty[name] ?? totalPeople
-                                                );
-                                                const label = isIncludedBySuite
-                                                    ? `${name} (Inclus avec la suite)`
-                                                    : `${name} (Payé sur place) - ${qty} personne(s)`;
-                                                return (
-                                                    <tr
-                                                        key={name}
-                                                        className="bg-stone-50/70"
-                                                    >
-                                                        <td
-                                                            colSpan={2}
-                                                            className="py-2.5 px-4 text-stone-700"
-                                                        >
-                                                            Extra : {label}
-                                                        </td>
-                                                        <td className="py-2.5 px-4 text-right text-stone-400">
-                                                            —
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
 
-                                {/* Totaux HT / TVA / TTC */}
-                                <div className="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2 text-sm">
-                                    <div className="flex items-center justify-between text-stone-600">
-                                        <span>Total HT</span>
-                                        <span className="font-semibold tabular-nums">
-                                            {formatConverted(total)}
-                                        </span>
+                                    {/* Totaux HT / TVA / TTC */}
+                                    <div className="rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-2.5 space-y-1 text-xs">
+                                        <div className="flex items-center justify-between text-[#6B6056]">
+                                            <span>Total HT · TVA (0%)</span>
+                                            <span className="font-semibold tabular-nums">
+                                                {formatConverted(total)}
+                                            </span>
+                                        </div>
+                                        <div className="pt-1 border-t border-[#E6E2DC] flex items-center justify-between text-sm font-bold text-[#5A0A0A]">
+                                            <span>Total TTC (Chambres)</span>
+                                            <span className="text-base tabular-nums">
+                                                {formatConverted(total)}
+                                            </span>
+                                        </div>
                                     </div>
-                                    <div className="flex items-center justify-between text-stone-600">
-                                        <span>TVA (0%)</span>
-                                        <span className="font-semibold tabular-nums">
-                                            {formatConverted(0)}
-                                        </span>
-                                    </div>
-                                    <div className="pt-2 border-t border-stone-200 flex items-center justify-between text-base font-bold text-[#6f0e0e]">
-                                        <span>Total TTC (Chambres)</span>
-                                        <span className="text-lg tabular-nums">
-                                            {formatConverted(total)}
-                                        </span>
-                                    </div>
-                                </div>
 
-                                {/* Règles */}
-                                <div className="text-xs text-stone-600 space-y-1.5">
-                                    <div className="font-semibold text-stone-800 text-sm">
-                                        Conditions applicables
-                                    </div>
-                                    <ul className="list-disc pl-5 space-y-1 m-0">
-                                        <li>
-                                            Les extras sélectionnés sont payés sur place à
-                                            la demande et ne sont pas inclus dans le total
-                                            affiché.
-                                        </li>
-                                        <li>
-                                            La Piscine et la Salle de sport sont incluses
-                                            automatiquement si une <strong>suite</strong>{" "}
-                                            est réservée.
-                                        </li>
-                                        <li>
-                                            Le total affiché correspond uniquement au prix
-                                            des chambres.
-                                        </li>
-                                    </ul>
-                                </div>
+                                    <p className="text-[11px] text-[#6B6056] m-0">
+                                        Extras réglés sur place · Piscine &amp; Salle de sport incluses avec toute{" "}
+                                        <strong>suite</strong>.
+                                    </p>
 
-                                {emailReceipt && (
-                                    <div
-                                        role="status"
-                                        className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                                    >
-                                        <div className="flex items-start gap-2.5">
-                                            <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
-                                            <div className="text-sm text-emerald-950">
-                                                <strong>
-                                                    Confirmation envoyée par e-mail
-                                                </strong>
-                                                <div className="text-xs text-emerald-800 mt-0.5">
-                                                    Un reçu a été transmis à{" "}
+                                    {emailReceipt && (
+                                        <div
+                                            role="status"
+                                            className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 flex items-center justify-between gap-2"
+                                        >
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                                                <div className="text-xs text-emerald-950 truncate">
+                                                    Reçu envoyé à{" "}
                                                     <strong>
                                                         {emailReceipt.userEmail}
                                                     </strong>
-                                                    {emailReceipt.adminSent
-                                                        ? ` et à l'administration (${emailReceipt.adminEmail})`
-                                                        : ""}
-                                                    .
                                                 </div>
                                             </div>
+                                            <Link
+                                                href="/profile/"
+                                                className="inline-flex items-center justify-center min-h-[34px] px-3 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800 transition whitespace-nowrap shrink-0 text-decoration-none"
+                                            >
+                                                Mes Réservations
+                                            </Link>
                                         </div>
-                                        <Link
-                                            href="/profile/"
-                                            className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0 text-decoration-none"
+                                    )}
+
+                                    {submitError && (
+                                        <div
+                                            role="alert"
+                                            className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2"
                                         >
-                                            Mes Réservations
-                                        </Link>
-                                    </div>
-                                )}
-
-                                {submitError && (
-                                    <div
-                                        role="alert"
-                                        className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start gap-2.5"
-                                    >
-                                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                                        <span>{submitError}</span>
-                                    </div>
-                                )}
-
-                                <div className="hidden lg:flex items-center justify-between pt-4 border-t border-stone-200">
-                                    <button
-                                        type="button"
-                                        onClick={() => goToStep(3)}
-                                        disabled={isSubmitting}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 bg-white text-sm font-semibold text-stone-700 hover:bg-stone-50 transition-colors disabled:opacity-50"
-                                    >
-                                        <ArrowLeft className="w-4 h-4" />
-                                        <span>Retour</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={handleConfirmAndPrint}
-                                        disabled={isSubmitting}
-                                        className="inline-flex items-center gap-2 min-h-[48px] px-6 py-3 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition-colors disabled:opacity-60"
-                                    >
-                                        <Printer className="w-4 h-4" />
-                                        <span>
-                                            {isSubmitting
-                                                ? "Envoi en cours..."
-                                                : "Imprimer & Confirmer"}
-                                        </span>
-                                    </button>
+                                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                            <span>{submitError}</span>
+                                        </div>
+                                    )}
                                 </div>
+                            )}
+
+                            {/* Bandeau de réassurance discret en bas de carte sur desktop uniquement (quand la carte est grande) */}
+                            <div className="hidden lg:flex items-center justify-between pt-3 mt-3 border-t border-[#F0ECE6] text-[11px] text-[#8A7F74]">
+                                <span>Meilleur tarif direct garanti · Hôtel Le Pays Sendou</span>
+                                <span>Confirmation immédiate par e-mail &amp; WhatsApp</span>
                             </div>
-                        )}
+                        </div>
+
+                        {/* Barre d'actions ancrée en bas sur Desktop */}
+                        <div className="hidden lg:flex shrink-0 items-center justify-between border-t border-[#E6E2DC] bg-[#FAF8F5]/75 px-6 py-3">
+                            {step > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => goToStep(step - 1)}
+                                    disabled={isVerifying || isSubmitting}
+                                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-[#E6E2DC] bg-white text-sm font-semibold text-[#1C1714] hover:border-[#8F6516] transition disabled:opacity-50"
+                                >
+                                    <ArrowLeft className="w-4 h-4" />
+                                    <span>Retour</span>
+                                </button>
+                            ) : (
+                                <span className="text-xs text-[#6B6056]">
+                                    Étape 1 sur 5 · Réservation directe sans frais
+                                </span>
+                            )}
+
+                            <button
+                                type="button"
+                                disabled={primaryActionDisabled}
+                                onClick={handlePrimaryAction}
+                                className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-xl text-white text-sm font-semibold transition active:scale-[0.99] disabled:opacity-60 ${
+                                    step === 4
+                                        ? "bg-emerald-700 hover:bg-emerald-800"
+                                        : "bg-[#5A0A0A] hover:bg-[#6B0F0F]"
+                                }`}
+                            >
+                                {step === 4 && (
+                                    <Printer className="w-4 h-4 shrink-0" />
+                                )}
+                                <span>{primaryActionLabel}</span>
+                                {step < 4 && (
+                                    <ArrowRight className="w-4 h-4 shrink-0" />
+                                )}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                {/* Colonne Latérale Desktop : Récapitulatif sticky */}
-                <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-                    <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5 sm:p-6 space-y-4">
-                        <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                            <h3 className="text-base font-bold text-[#040618] m-0">
+                {/* Colonne Latérale Desktop Uniquement : Récapitulatif Pleine Hauteur */}
+                <aside className="hidden lg:flex lg:col-span-4 flex-col min-h-0">
+                    <div className="bg-white rounded-2xl border border-[#E6E2DC] shadow-[0_1px_4px_rgba(28,23,20,0.05)] p-5 flex-1 min-h-0 flex flex-col overflow-hidden">
+                        <div className="flex items-center justify-between border-b border-[#E6E2DC] pb-3 mb-3.5 shrink-0">
+                            <h3 className="font-booking-serif text-base font-bold text-[#1C1714] m-0">
                                 Récapitulatif du séjour
                             </h3>
-                            <span className="text-xs font-semibold text-stone-500 tabular-nums">
+                            <span className="text-xs font-semibold text-[#8F6516] tabular-nums">
                                 {nights} nuit{nights > 1 ? "s" : ""}
                             </span>
                         </div>
-
-                        <div className="space-y-2.5 text-sm">
-                            <div className="flex items-center justify-between text-stone-600">
-                                <span>Arrivée</span>
-                                <span className="font-medium text-stone-900 tabular-nums">
-                                    {formatDateShort(form.arrival)}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between text-stone-600">
-                                <span>Départ</span>
-                                <span className="font-medium text-stone-900 tabular-nums">
-                                    {formatDateShort(form.departure)}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between text-stone-600">
-                                <span className="inline-flex items-center gap-1.5">
-                                    <BedDouble className="w-4 h-4 text-stone-400" />
-                                    <span>Chambres</span>
-                                </span>
-                                <span className="font-semibold text-stone-900 tabular-nums">
-                                    {form.numRooms}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between text-stone-600">
-                                <span className="inline-flex items-center gap-1.5">
-                                    <Users className="w-4 h-4 text-stone-400" />
-                                    <span>Voyageurs</span>
-                                </span>
-                                <span className="font-semibold text-stone-900 tabular-nums">
-                                    {Math.max(1, totalPeople)}
-                                </span>
-                            </div>
+                        <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+                            {summaryDetails}
                         </div>
-
-                        {Object.entries(form.rooms).some(([, r]) => Boolean(r.type)) && (
-                            <div className="pt-3 border-t border-stone-200 space-y-2">
-                                {Object.entries(form.rooms).map(([roomKey, r], idx) => {
-                                    if (!r.type) return null;
-                                    const p = getRoomUnitPrice(roomKey, r);
-                                    return (
-                                        <div
-                                            key={roomKey}
-                                            className="flex items-center justify-between text-xs text-stone-700"
-                                        >
-                                            <span className="truncate pr-2">
-                                                Ch. {idx + 1} · {r.type.toUpperCase()} (
-                                                {getConfortLabel(r)})
-                                            </span>
-                                            <span className="font-semibold tabular-nums shrink-0">
-                                                {formatConverted(p * nights)}
-                                            </span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        <div className="pt-3 border-t border-stone-200 flex items-baseline justify-between">
-                            <div>
-                                <div className="text-xs text-stone-500">
-                                    Total estimé chambres
-                                </div>
-                                <div className="text-[11px] text-stone-400">
-                                    Paiement à l&apos;arrivée
-                                </div>
-                            </div>
-                            <div className="text-xl font-bold text-[#6f0e0e] tabular-nums">
-                                {formatConverted(total)}
-                            </div>
-                        </div>
-
-                        <div className="pt-3 border-t border-stone-100 space-y-2 text-xs text-stone-600">
-                            <div className="flex items-center gap-2">
-                                <ShieldCheck
-                                    className="w-4 h-4 text-emerald-700 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span>
-                                    Annulation gratuite jusqu&apos;à 5 jours avant
-                                    l&apos;arrivée
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Clock
-                                    className="w-4 h-4 text-stone-500 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span>Réception ouverte 24h/24 à Sendou</span>
-                            </div>
-                        </div>
+                        <div className="shrink-0 mt-3">{summaryFooter}</div>
                     </div>
                 </aside>
             </div>
 
-            {/* Barre d'action fixe Mobile / Tablette (Natural Thumb Zone, <= 12% viewport) */}
-            <div className="lg:hidden booking-sticky-bar fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 px-3.5 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
-                <div className="max-w-2xl mx-auto flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
-                        <div className="text-[11px] text-stone-500 truncate tabular-nums">
-                            {nights} nuit{nights > 1 ? "s" : ""} · {form.numRooms} ch.
-                        </div>
-                        <div className="text-base font-bold text-[#6f0e0e] tabular-nums truncate">
+            {/* Barre d'action inférieure ancrée Mobile (< 1024px, shrink-0, aucun chevauchement) */}
+            <footer className="lg:hidden shrink-0 -mx-2.5 sm:-mx-5 bg-white/95 backdrop-blur-md border-t border-[#E6E2DC] px-3 sm:px-5 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(28,23,20,0.06)]">
+                <div className="flex items-center justify-between gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setMobileSummaryOpen(true)}
+                        aria-expanded={mobileSummaryOpen}
+                        aria-label="Afficher le récapitulatif du séjour"
+                        className="min-w-0 min-h-[44px] flex flex-col items-start justify-center text-left rounded-lg px-1.5 py-0.5 active:bg-[#FAF8F5] transition"
+                    >
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6B6056] tabular-nums">
+                            <span>
+                                {nights} nuit{nights > 1 ? "s" : ""} · {form.numRooms} ch.
+                            </span>
+                            <ChevronUp
+                                className="w-3.5 h-3.5 text-[#5A0A0A] shrink-0"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        <span className="text-sm sm:text-base font-bold text-[#5A0A0A] tabular-nums truncate max-w-[155px]">
                             {formatConverted(total)}
-                        </div>
-                    </div>
+                        </span>
+                    </button>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                         {step > 0 && (
                             <button
                                 type="button"
                                 aria-label="Étape précédente"
                                 disabled={isVerifying || isSubmitting}
                                 onClick={() => goToStep(step - 1)}
-                                className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-stone-300 bg-white text-stone-700 font-semibold text-sm flex items-center justify-center disabled:opacity-50"
+                                className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-[#E6E2DC] bg-white text-[#1C1714] font-semibold text-sm flex items-center justify-center active:scale-[0.97] disabled:opacity-50 transition"
                             >
                                 <ArrowLeft className="w-4 h-4" />
                             </button>
@@ -2838,24 +2918,81 @@ export default function ReservationForm({
                         <button
                             type="button"
                             disabled={primaryActionDisabled}
-                            onClick={handleMobilePrimaryAction}
-                            className={`min-h-[48px] px-4 sm:px-5 rounded-xl text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors disabled:opacity-60 ${
+                            onClick={handlePrimaryAction}
+                            className={`min-h-[44px] px-4 rounded-xl text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition disabled:opacity-60 ${
                                 step === 4
                                     ? "bg-emerald-700 hover:bg-emerald-800"
-                                    : "bg-[#6f0e0e] hover:bg-[#580b0b]"
+                                    : "bg-[#5A0A0A] hover:bg-[#6B0F0F]"
                             }`}
                         >
-                            {step === 4 ? (
+                            {step === 4 && (
                                 <Printer className="w-4 h-4 shrink-0" />
-                            ) : null}
+                            )}
                             <span>{primaryActionLabel}</span>
-                            {step < 4 ? (
+                            {step < 4 && (
                                 <ArrowRight className="w-4 h-4 shrink-0" />
-                            ) : null}
+                            )}
                         </button>
                     </div>
                 </div>
-            </div>
+            </footer>
+
+            {/* Bottom Sheet Récapitulatif Mobile (< 1024px) */}
+            {mobileSummaryOpen && (
+                <div
+                    className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Récapitulatif du séjour"
+                >
+                    <button
+                        type="button"
+                        aria-label="Fermer le récapitulatif"
+                        onClick={() => setMobileSummaryOpen(false)}
+                        className="absolute inset-0 bg-black/55 backdrop-blur-xs"
+                    />
+                    <div className="relative z-10 w-full rounded-t-3xl bg-white border-t border-[#E6E2DC] shadow-2xl max-h-[85dvh] flex flex-col dsb-sheet-enter pb-[max(1rem,env(safe-area-inset-bottom))]">
+                        <div className="flex justify-center pt-2.5 pb-1">
+                            <span
+                                className="w-10 h-1 rounded-full bg-[#E6E2DC]"
+                                aria-hidden="true"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between px-5 py-2.5 border-b border-[#E6E2DC]">
+                            <div>
+                                <h3 className="font-booking-serif text-lg font-bold text-[#1C1714] m-0">
+                                    Récapitulatif du séjour
+                                </h3>
+                                <p className="text-xs text-[#6B6056] m-0 tabular-nums">
+                                    {nights} nuit{nights > 1 ? "s" : ""} · {form.numRooms} chambre
+                                    {form.numRooms > 1 ? "s" : ""}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                aria-label="Fermer"
+                                onClick={() => setMobileSummaryOpen(false)}
+                                className="w-11 h-11 rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] flex items-center justify-center text-[#1C1714]"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="overflow-y-auto px-5 py-4 space-y-3">
+                            {summaryDetails}
+                            {summaryFooter}
+                        </div>
+                        <div className="px-5 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setMobileSummaryOpen(false)}
+                                className="w-full min-h-[46px] rounded-xl bg-[#5A0A0A] text-white text-sm font-semibold active:scale-[0.99] transition"
+                            >
+                                Continuer ma réservation
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

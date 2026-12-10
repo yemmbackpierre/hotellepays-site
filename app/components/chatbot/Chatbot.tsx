@@ -115,7 +115,7 @@ export default function Chatbot() {
     };
 
     return (
-        <div style={{ position: 'fixed', bottom: 100, right: 30, zIndex: 9999 }}>
+        <div className="chatbot-float-root" style={{ position: 'fixed', bottom: 100, right: 30, zIndex: 9999 }}>
             {/* Bouton flottant */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
