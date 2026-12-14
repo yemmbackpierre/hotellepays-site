@@ -27,7 +27,6 @@ import {
   formatEmailDateFr,
   formatEmailXof,
 } from '@/app/lib/emailTemplates';
-import { getServerPocketBase, isPBEnabled } from '@/app/lib/pocketbase';
 
 export type CanonicalRoomType = 'simple' | 'double' | 'familiale' | 'suite';
 
@@ -719,34 +718,6 @@ export async function createOrDeduplicateJotformReservation(
     };
 
     let persistedRecord = await saveReservationToFile(newRecord);
-
-    // Optional PocketBase mirror when enabled
-    if (isPBEnabled()) {
-      try {
-        const pb = await getServerPocketBase();
-        const pbCollection = pb as unknown as {
-          collection: (name: string) => {
-            create: (data: Record<string, unknown>) => Promise<unknown>;
-          };
-        };
-        await pbCollection.collection('bookings').create({
-          reservation_number: persistedRecord.reservationNumber,
-          checkIn: persistedRecord.arrival,
-          checkOut: persistedRecord.departure,
-          numRooms: persistedRecord.numRooms,
-          rooms: persistedRecord.rooms,
-          extras: persistedRecord.extras,
-          customer: persistedRecord.customer,
-          status: persistedRecord.status,
-          total_amount: persistedRecord.total,
-          currency: 'XOF',
-          nights: persistedRecord.nights,
-          notes: persistedRecord.specialRequests || persistedRecord.note_private || '',
-        });
-      } catch (pbErr) {
-        console.error('[JotformBooking] PocketBase sync failed (kept in local store):', pbErr);
-      }
-    }
 
     // 3. Send Admin Email Notification (resilient: failure logged, never aborts confirmed DB save)
     let emailReceipt: EmailReceiptSummary | undefined;

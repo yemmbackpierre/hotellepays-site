@@ -3,11 +3,14 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import MobileBottomNav from '@/app/components/MobileBottomNav';
+import FestiveExperienceProvider from '@/app/components/festive/FestiveExperienceProvider';
+import type { ActiveScheduleEvaluation } from '@/app/types/events';
 
 interface PublicShellProps {
   header: React.ReactNode;
   footer: React.ReactNode;
   scripts: React.ReactNode;
+  initialEvaluation: ActiveScheduleEvaluation;
   children: React.ReactNode;
 }
 
@@ -15,6 +18,7 @@ export default function PublicShell({
   header,
   footer,
   scripts,
+  initialEvaluation,
   children,
 }: PublicShellProps) {
   const pathname = usePathname();
@@ -27,15 +31,15 @@ export default function PublicShell({
 
   if (isBookingRoute) {
     return (
-      <>
+      <FestiveExperienceProvider initialEvaluation={initialEvaluation}>
         {children}
         <MobileBottomNav />
-      </>
+      </FestiveExperienceProvider>
     );
   }
 
   return (
-    <>
+    <FestiveExperienceProvider initialEvaluation={initialEvaluation}>
       <link href="/assets/css/legacy-layered.css" rel="stylesheet" precedence="default" />
       <link
         rel="stylesheet"
@@ -54,6 +58,6 @@ export default function PublicShell({
       </div>
       <MobileBottomNav />
       {scripts}
-    </>
+    </FestiveExperienceProvider>
   );
 }

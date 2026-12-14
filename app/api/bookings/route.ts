@@ -77,6 +77,8 @@ export async function POST(request: NextRequest) {
       ...(idempotencyKey ? { idempotencyKey } : {}),
       total_amount: verified.verifiedTotal,
       total: verified.verifiedTotal,
+      subtotalBeforeDiscount: verified.subtotalBeforeDiscount,
+      appliedPromotion: verified.appliedPromotion,
       offer: verified.offer,
       nights: verified.nights,
     });

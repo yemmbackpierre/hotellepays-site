@@ -6,6 +6,7 @@ import Header from "@/app/layouts/Header";
 import LegacyScripts from "@/app/components/LegacyScripts";
 import PublicShell from "@/app/components/PublicShell";
 import { getSiteContent } from "@/app/lib/siteContent";
+import { evaluateActiveSchedule } from "@/app/lib/schedulingEngine";
 import React from "react";
 
 export const dynamic = 'force-dynamic';
@@ -56,6 +57,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     const siteContent = await getSiteContent();
+    const initialEvaluation = evaluateActiveSchedule(siteContent.festiveConfig);
 
     const jsonLd = {
         "@context": "https://schema.org",
@@ -97,6 +99,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             header={<Header data={siteContent.header} />}
             footer={<Footer data={siteContent.footer} />}
             scripts={<LegacyScripts />}
+            initialEvaluation={initialEvaluation}
         >
             {children}
         </PublicShell>

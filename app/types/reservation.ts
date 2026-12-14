@@ -1,5 +1,6 @@
 import type { Customer, RoomParams } from './hotelData';
 import type { PricingOffer } from '@/app/lib/pricingOffer';
+import type { AppliedPromotionSummary } from '@/app/types/events';
 
 export interface ReservationExtraDetail {
   name: string;
@@ -130,8 +131,13 @@ export interface AdminAuditEntry {
     | 'whatsapp.template_event'
     | 'whatsapp.phone_event'
     | 'whatsapp.account_event'
-    | 'whatsapp.security_event';
-  reservationNumber: string;
+    | 'whatsapp.security_event'
+    | 'system.backend_switched'
+    | 'system.sqlite_backup_created'
+    | 'system.cms_snapshot_to_sqlite'
+    | 'system.sqlite_backup_restored'
+    | 'system.festive_events_updated';
+  reservationNumber?: string;
   actorEmail: string;
   actorRole: 'admin' | 'client' | 'system';
   details?: string;
@@ -150,6 +156,8 @@ export interface StoredReservation {
   extras: ReservationExtraDetail[];
   customer: Customer;
   total: number;
+  subtotalBeforeDiscount?: number;
+  appliedPromotion?: AppliedPromotionSummary | null;
   currency?: ReservationCurrencyInfo;
   offer?: PricingOffer | null;
   label?: string;

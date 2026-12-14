@@ -29,6 +29,7 @@ import {
     ShieldCheck,
     Snowflake,
     Sparkles,
+    Tag,
     User,
     Users,
     Wind,
@@ -43,6 +44,7 @@ import {
     currencies,
 } from "@/app/types/hotelData";
 import type { PricingOffer } from "@/app/lib/pricingOffer";
+import type { AppliedPromotionSummary } from "@/app/types/events";
 import type {
     EmailReceiptSummary,
     StoredReservation,
@@ -316,6 +318,16 @@ export default function ReservationForm({
         emailReceipt: EmailReceiptSummary | null;
     } | null>(null);
     const [extrasQty, setExtrasQty] = useState<Record<string, number>>({});
+    const [promoCodeInput, setPromoCodeInput] = useState("");
+    const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
+    const [promoChecking, setPromoChecking] = useState(false);
+    const [promoFeedback, setPromoFeedback] = useState<string | null>(null);
+    const [pricingEstimate, setPricingEstimate] = useState<{
+        subtotalBeforeDiscount: number;
+        discountAmount: number;
+        verifiedTotal: number;
+        appliedPromotion: AppliedPromotionSummary | null;
+    } | null>(null);
 
     const { currency } = useCurrencyCode();
     const [minArrivalStr, setMinArrivalStr] = useState<string | undefined>(
@@ -488,6 +500,119 @@ export default function ReservationForm({
         });
         return roomTotal * nights;
     }, [form.rooms, nights, selectedOffer]);
+
+    const allRoomsReady = useMemo(() => {
+        return Boolean(
+            form.arrival &&
+                form.departure &&
+                form.departure > form.arrival &&
+                Object.values(form.rooms).every(
+                    (r) =>
+                        Boolean(r.type) &&
+                        (r.type === "suite" || r.clim === "oui" || r.clim === "non")
+                )
+        );
+    }, [form.arrival, form.departure, form.rooms]);
+
+    const estimateKey = useMemo(() => {
+        return JSON.stringify({
+            a: form.arrival?.toISOString() || "",
+            d: form.departure?.toISOString() || "",
+            n: form.numRooms,
+            r: form.rooms,
+            o: selectedOffer?.slug || "",
+            p: appliedPromoCode || "",
+        });
+    }, [form.arrival, form.departure, form.numRooms, form.rooms, selectedOffer, appliedPromoCode]);
+
+    // Auto-sync live server-verified pricing & scheduled promotions (Africa/Dakar)
+    useEffect(() => {
+        if (!allRoomsReady) return;
+        let cancelled = false;
+        const timer = window.setTimeout(async () => {
+            try {
+                const res = await fetch("/api/bookings/verify/", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        arrival: form.arrival?.toISOString(),
+                        departure: form.departure?.toISOString(),
+                        numRooms: form.numRooms,
+                        rooms: form.rooms,
+                        offerSlug: selectedOffer?.slug ?? null,
+                        offerPrice: selectedOffer?.price,
+                        promoCode: appliedPromoCode,
+                    }),
+                });
+                const data = await res.json();
+                if (!cancelled && res.ok && data?.success && data.verified) {
+                    setPricingEstimate({
+                        subtotalBeforeDiscount: Number(data.verified.subtotalBeforeDiscount || total),
+                        discountAmount: Number(data.verified.discountAmount || 0),
+                        verifiedTotal: Number(data.verified.verifiedTotal || total),
+                        appliedPromotion: data.verified.appliedPromotion || null,
+                    });
+                }
+            } catch {
+                // ignore background quote refresh errors
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [allRoomsReady, estimateKey, form.arrival, form.departure, form.numRooms, form.rooms, selectedOffer, appliedPromoCode, total]);
+
+    const activeEstimate = allRoomsReady ? pricingEstimate : null;
+    const displaySubtotal = activeEstimate ? activeEstimate.subtotalBeforeDiscount : total;
+    const displayDiscount = activeEstimate ? activeEstimate.discountAmount : 0;
+    const displayTotal = activeEstimate ? activeEstimate.verifiedTotal : total;
+    const activePromo = activeEstimate?.appliedPromotion ?? null;
+
+    const handleApplyPromoCode = async () => {
+        const trimmed = promoCodeInput.trim().toUpperCase();
+        if (!trimmed) {
+            setAppliedPromoCode(null);
+            setPromoFeedback(null);
+            return;
+        }
+        setPromoChecking(true);
+        setPromoFeedback(null);
+        try {
+            const res = await fetch("/api/bookings/verify/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    arrival: form.arrival ? form.arrival.toISOString() : null,
+                    departure: form.departure ? form.departure.toISOString() : null,
+                    numRooms: form.numRooms,
+                    rooms: form.rooms,
+                    offerSlug: selectedOffer?.slug ?? null,
+                    offerPrice: selectedOffer?.price,
+                    promoCode: trimmed,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data?.success || !data?.verified) {
+                setPromoFeedback(data?.error || "Code promo invalide ou expiré.");
+                return;
+            }
+            setAppliedPromoCode(trimmed);
+            setPromoCodeInput(trimmed);
+            setPricingEstimate({
+                subtotalBeforeDiscount: Number(data.verified.subtotalBeforeDiscount || total),
+                discountAmount: Number(data.verified.discountAmount || 0),
+                verifiedTotal: Number(data.verified.verifiedTotal || total),
+                appliedPromotion: data.verified.appliedPromotion || null,
+            });
+            toast.success(`Code ${trimmed} appliqué.`);
+        } catch {
+            setPromoFeedback("Impossible de vérifier ce code promo.");
+        } finally {
+            setPromoChecking(false);
+        }
+    };
 
     const updateNumRooms = (val: number) => {
         const clamped = Math.min(20, Math.max(1, Math.floor(val || 1)));
@@ -685,7 +810,8 @@ export default function ReservationForm({
                     rooms: form.rooms,
                     offerSlug: selectedOffer?.slug ?? null,
                     offerPrice: selectedOffer?.price,
-                    total,
+                    promoCode: appliedPromoCode,
+                    total: displayTotal,
                 }),
             });
             const data = await res.json();
@@ -696,6 +822,14 @@ export default function ReservationForm({
                 setSubmitError(msg);
                 toast.error(msg);
                 return;
+            }
+            if (data?.verified) {
+                setPricingEstimate({
+                    subtotalBeforeDiscount: Number(data.verified.subtotalBeforeDiscount || total),
+                    discountAmount: Number(data.verified.discountAmount || 0),
+                    verifiedTotal: Number(data.verified.verifiedTotal || total),
+                    appliedPromotion: data.verified.appliedPromotion || null,
+                });
             }
         } catch (err) {
             const msg =
@@ -779,7 +913,11 @@ export default function ReservationForm({
             })
             .join("");
 
-        const totalLocal = total;
+        const totalLocal = displayTotal;
+        const promoRowPrint =
+            activePromo && displayDiscount > 0
+                ? `<tr><td colspan="2" class="text-end">Remise (${activePromo.title}${activePromo.promoCode ? ` · ${activePromo.promoCode}` : ""})</td><td class="text-end">-${formatConverted(displayDiscount)}</td></tr>`
+                : "";
 
         const rulesHtml = `
             <div style="margin-top:12px;font-size:13px;color:#333;">
@@ -804,7 +942,8 @@ export default function ReservationForm({
                         ${extrasHtml}
                     </tbody>
                     <tfoot>
-                        <tr><td colspan="2" class="text-end">TOTAL HT</td><td class="text-end">${formatConverted(totalLocal)}</td></tr>
+                        <tr><td colspan="2" class="text-end">Sous-total HT</td><td class="text-end">${formatConverted(displaySubtotal)}</td></tr>
+                        ${promoRowPrint}
                         <tr><td colspan="2" class="text-end">TVA (0%)</td><td class="text-end">${formatConverted(0)}</td></tr>
                         <tr><td colspan="2" class="text-end">TOTAL TTC</td><td class="text-end">${formatConverted(totalLocal)}</td></tr>
                     </tfoot>
@@ -890,7 +1029,10 @@ export default function ReservationForm({
                 msg += `- ${name} : ${qty} personne(s)\n`;
             });
         }
-        msg += `\n💰 *TOTAL TTC (chambres seulement) :* ${formatConverted(total)}`;
+        if (activePromo && displayDiscount > 0) {
+            msg += `\n🏷️ *Promotion appliquée :* ${activePromo.title} (-${formatConverted(displayDiscount)})\n`;
+        }
+        msg += `\n💰 *TOTAL TTC (chambres seulement) :* ${formatConverted(displayTotal)}`;
         return msg;
     }
 
@@ -1136,7 +1278,8 @@ export default function ReservationForm({
             numRooms: Math.min(20, Math.max(1, Number(form.numRooms || 1))),
             rooms: form.rooms,
             extras: extrasDetailed,
-            total: total,
+            promoCode: appliedPromoCode,
+            total: displayTotal,
             offerSlug: selectedOffer?.slug ?? null,
             offerPrice: selectedOffer?.price,
             offer: selectedOffer ?? null,
@@ -1152,7 +1295,7 @@ export default function ReservationForm({
                     return currency.code === "XOF"
                         ? Math.round(target)
                         : Number(target.toFixed(2));
-                })(total),
+                })(displayTotal),
             },
             createdAt: new Date().toISOString(),
         } as const;
@@ -1413,6 +1556,17 @@ export default function ReservationForm({
 
     const summaryFooter = (
         <div className="space-y-2.5">
+            {activePromo && displayDiscount > 0 && (
+                <div className="pt-2 border-t border-[#E6E2DC] flex items-center justify-between text-xs text-emerald-800 font-semibold">
+                    <span className="inline-flex items-center gap-1.5 truncate pr-2">
+                        <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{activePromo.title}</span>
+                    </span>
+                    <span className="tabular-nums shrink-0">
+                        -{formatConverted(displayDiscount)}
+                    </span>
+                </div>
+            )}
             <div className="pt-2.5 border-t border-[#E6E2DC] flex items-baseline justify-between">
                 <div>
                     <div className="text-xs font-medium text-[#6B6056]">
@@ -1422,8 +1576,15 @@ export default function ReservationForm({
                         Paiement à l&apos;arrivée
                     </div>
                 </div>
-                <div className="text-xl font-bold text-[#5A0A0A] tabular-nums">
-                    {formatConverted(total)}
+                <div className="text-right">
+                    {displayDiscount > 0 && (
+                        <div className="text-[11px] text-[#8A7F74] line-through tabular-nums">
+                            {formatConverted(displaySubtotal)}
+                        </div>
+                    )}
+                    <div className="text-xl font-bold text-[#5A0A0A] tabular-nums">
+                        {formatConverted(displayTotal)}
+                    </div>
                 </div>
             </div>
 
@@ -2603,6 +2764,59 @@ export default function ReservationForm({
                                                 Ce numéro dispose de WhatsApp pour recevoir ma confirmation
                                             </span>
                                         </label>
+                                        {/* Compact Code Promo Input */}
+                                        <div className="rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-2.5 space-y-1.5">
+                                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1714] shrink-0">
+                                                    <Tag className="w-3.5 h-3.5 text-[#5A0A0A]" aria-hidden="true" />
+                                                    <span>Code promo :</span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 flex-1">
+                                                    <input
+                                                        type="text"
+                                                        value={promoCodeInput}
+                                                        onChange={(e) => {
+                                                            setPromoCodeInput(e.target.value.toUpperCase());
+                                                            setPromoFeedback(null);
+                                                        }}
+                                                        placeholder="Facultatif (ex: TERANGA10)"
+                                                        className="flex-1 min-h-[36px] rounded-lg border border-[#E6E2DC] bg-white px-2.5 text-xs font-mono uppercase text-[#1C1714] focus:outline-none focus:border-[#5A0A0A]"
+                                                    />
+                                                    {appliedPromoCode ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setAppliedPromoCode(null);
+                                                                setPromoCodeInput("");
+                                                                setPromoFeedback(null);
+                                                            }}
+                                                            className="min-h-[36px] px-3 rounded-lg border border-[#DED8CE] bg-white text-xs font-semibold text-[#1C1714] cursor-pointer whitespace-nowrap"
+                                                        >
+                                                            Retirer
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            disabled={promoChecking || !promoCodeInput.trim()}
+                                                            onClick={() => void handleApplyPromoCode()}
+                                                            className="min-h-[36px] px-3 rounded-lg bg-[#1F1915] hover:bg-[#3A3029] disabled:opacity-45 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                                                        >
+                                                            {promoChecking ? "..." : "Appliquer"}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            {promoFeedback && (
+                                                <p role="alert" className="text-[11px] font-semibold text-red-700 m-0">
+                                                    {promoFeedback}
+                                                </p>
+                                            )}
+                                            {activePromo && displayDiscount > 0 && (
+                                                <p className="text-[11px] font-semibold text-emerald-700 m-0">
+                                                    Offre active : {activePromo.title} (-{formatConverted(displayDiscount)})
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
 
                                     {submitError && (
@@ -2805,18 +3019,29 @@ export default function ReservationForm({
                                         </table>
                                     </div>
 
-                                    {/* Totaux HT / TVA / TTC */}
+                                    {/* Totaux HT / Remise / TVA / TTC */}
                                     <div className="rounded-xl border border-[#E6E2DC] bg-[#FAF8F5] px-3 py-2.5 space-y-1 text-xs">
                                         <div className="flex items-center justify-between text-[#6B6056]">
-                                            <span>Total HT · TVA (0%)</span>
+                                            <span>Sous-total HT · TVA (0%)</span>
                                             <span className="font-semibold tabular-nums">
-                                                {formatConverted(total)}
+                                                {formatConverted(displaySubtotal)}
                                             </span>
                                         </div>
+                                        {activePromo && displayDiscount > 0 && (
+                                            <div className="flex items-center justify-between text-emerald-800 font-semibold">
+                                                <span>
+                                                    Promotion : {activePromo.title}
+                                                    {activePromo.promoCode ? ` (${activePromo.promoCode})` : ""}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    -{formatConverted(displayDiscount)}
+                                                </span>
+                                            </div>
+                                        )}
                                         <div className="pt-1 border-t border-[#E6E2DC] flex items-center justify-between text-sm font-bold text-[#5A0A0A]">
                                             <span>Total TTC (Chambres)</span>
                                             <span className="text-base tabular-nums">
-                                                {formatConverted(total)}
+                                                {formatConverted(displayTotal)}
                                             </span>
                                         </div>
                                     </div>
@@ -2976,7 +3201,7 @@ export default function ReservationForm({
                             />
                         </span>
                         <span className="text-sm sm:text-base font-bold text-[#5A0A0A] tabular-nums truncate max-w-[155px]">
-                            {formatConverted(total)}
+                            {formatConverted(displayTotal)}
                         </span>
                     </button>
 

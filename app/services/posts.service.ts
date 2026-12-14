@@ -1,102 +1,66 @@
 import { BlogPost } from '../types/hotelData';
 import { fallback } from './fallback.service';
 import * as firestoreService from './firestoreService';
-import { getPb, isPBEnabled, getFileUrl } from '../lib/pocketbase';
 import { mapFirestorePost } from './mappers';
-
-const isFirestoreEnabled = () => process.env.FIRESTORE_ENABLED === 'true' || process.env.NEXT_PUBLIC_FIRESTORE_ENABLED === 'true';
+import { isFirebaseBackendActive } from '../lib/backendConfig.server';
+import {
+  getCmsArticleBySlugFromSqlite,
+  getCmsArticlesFromSqlite,
+} from '../lib/cmsStore.server';
 
 export const postsService = {
   getAllPosts: async (): Promise<BlogPost[]> => {
-    // 1) Firestore
-    if (isFirestoreEnabled()) {
+    // 1) Alternative Firebase mode
+    if (isFirebaseBackendActive()) {
       try {
         const docs = await firestoreService.getAllPosts();
         if (docs && docs.length > 0) {
-          return docs.map((d: any) => mapFirestorePost(d));
+          return docs.map((d) => mapFirestorePost(d));
         }
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.warn('postsService.getAllPosts firestore error:', err);
       }
+      return fallback.getPosts();
     }
 
-    // 2) PocketBase
-    if (isPBEnabled()) {
-      try {
-        const pb = getPb();
-        const records = await pb.collection('posts').getFullList({ sort: '-created' });
-        const posts: BlogPost[] = (records || []).map((r: any) => ({
-          title: r.title || '',
-          slug: r.slug || '',
-          date: r.date || r.created || '',
-          thumb: (r.thumb && getFileUrl(r, 'thumb', r.thumb)) || '',
-          link: r.link || `/blog-details/${r.slug}`,
-          excerpt: r.excerpt || '',
-          html_content: r.html_content || r.content || '',
-          images: (r.images || []).map((f: any) => getFileUrl(r, 'images', f)),
-          comments_number: r.comments_number || 0,
-          comments: r.comments || [],
-          tags: r.tags || []
-        } as BlogPost));
-
-        if (!posts || posts.length === 0) return fallback.getPosts();
+    // 2) Default mode: independent SQLite CMS articles (with safe legacy/default fallback)
+    try {
+      const posts = await getCmsArticlesFromSqlite();
+      if (posts && posts.length > 0) {
         return posts;
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn('postsService.getAllPosts pb error:', err);
       }
+    } catch (err) {
+      console.warn('postsService.getAllPosts sqlite error:', err);
     }
 
-    // 3) fallback
     return fallback.getPosts();
   },
 
   getPostBySlug: async (slug: string): Promise<BlogPost | null> => {
-    if (isFirestoreEnabled()) {
+    const cleanSlug = (slug || '').trim();
+    if (!cleanSlug) return null;
+
+    if (isFirebaseBackendActive()) {
       try {
-        const doc = await firestoreService.getPostBySlug(slug);
+        const doc = await firestoreService.getPostBySlug(cleanSlug);
         if (doc) {
           return mapFirestorePost(doc) as BlogPost;
         }
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.warn('postsService.getPostBySlug firestore error:', err);
       }
+      const posts = await fallback.getPosts();
+      return posts.find((p) => p.slug === cleanSlug) || null;
     }
 
-    if (isPBEnabled()) {
-      try {
-        const pb = getPb();
-        const records = await pb.collection('posts').getFullList({ filter: `slug = "${slug}"`, perPage: 1 });
-        const r = (records && records[0]) || null;
-        if (!r) return (await fallback.getPosts()).find((p: any) => p.slug === slug) || null;
-        return {
-          title: r.title || '',
-          slug: r.slug || '',
-          date: r.date || r.created || '',
-          thumb: (r.thumb && getFileUrl(r, 'thumb', r.thumb)) || '',
-          link: r.link || `/blog-details/${r.slug}`,
-          excerpt: r.excerpt || '',
-          html_content: r.html_content || r.content || '',
-          images: (r.images || []).map((f: any) => getFileUrl(r, 'images', f)),
-          comments_number: r.comments_number || 0,
-          comments: r.comments || [],
-          tags: r.tags || []
-        } as any;
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn('postsService.getPostBySlug pb error:', err);
-      }
+    try {
+      const post = await getCmsArticleBySlugFromSqlite(cleanSlug);
+      if (post) return post;
+    } catch (err) {
+      console.warn('postsService.getPostBySlug sqlite error:', err);
     }
 
     const posts = await fallback.getPosts();
-    return posts.find((p: any) => p.slug === slug) || null;
-  }
+    return posts.find((p) => p.slug === cleanSlug) || null;
+  },
 };
-
-// Petit hack dev-only pour éviter l'avertissement `unused` lors du build local
-if (process.env.NODE_ENV === 'development') {
-  // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-  void postsService;
-}

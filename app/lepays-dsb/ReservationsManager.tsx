@@ -1823,6 +1823,22 @@ export default function ReservationsManager({ onNotify }: ReservationsManagerPro
                   <div className="text-xl font-bold text-[#1C1714] font-dsb-mono tabular-nums">
                     {formatXof(selectedReservation.total)}
                   </div>
+                  {selectedReservation.appliedPromotion && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-950 space-y-0.5">
+                      <div className="font-semibold">
+                        Promotion : {selectedReservation.appliedPromotion.title}
+                        {selectedReservation.appliedPromotion.promoCode
+                          ? ` (${selectedReservation.appliedPromotion.promoCode})`
+                          : ''}
+                      </div>
+                      <div className="text-[11px] font-dsb-mono tabular-nums">
+                        Remise : -{formatXof(selectedReservation.appliedPromotion.discountAmountXof)}
+                        {selectedReservation.subtotalBeforeDiscount
+                          ? ` · Avant remise : ${formatXof(selectedReservation.subtotalBeforeDiscount)}`
+                          : ''}
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <label className="block text-[11px] font-medium text-[#6B6056] mb-1">
                       Statut de paiement

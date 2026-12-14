@@ -337,7 +337,7 @@ export async function saveClientProfileToServer(
   patch: { name?: string; phone?: string; whatsapp?: boolean }
 ): Promise<UserProfile> {
   const email = normalizeClientEmail(rawEmail);
-  return enqueueProfileMutation(async () => {
+  const saved = await enqueueProfileMutation(async () => {
     const profiles = await readProfiles();
     const prev = profiles[email];
     const next: UserProfile = {
@@ -351,4 +351,24 @@ export async function saveClientProfileToServer(
     await writeProfiles(profiles);
     return next;
   });
+
+  try {
+    const { isFirebaseBackendActive } = await import('@/app/lib/backendConfig.server');
+    if (isFirebaseBackendActive()) {
+      const { adminDb } = await import('@/app/lib/firestore.server');
+      if (adminDb) {
+        await adminDb
+          .collection('clients')
+          .doc(email)
+          .set(saved as unknown as Record<string, unknown>, { merge: true });
+      }
+    } else {
+      const { syncClientProfileToPocketBase } = await import('@/app/lib/pocketbase');
+      await syncClientProfileToPocketBase(saved);
+    }
+  } catch (err) {
+    console.warn('[ClientAuth] Operational profile sync skipped:', err);
+  }
+
+  return saved;
 }

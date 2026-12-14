@@ -1,6 +1,13 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import { isFirebaseBackendActive } from '@/app/lib/backendConfig.server';
+import { adminDb } from '@/app/lib/firestore.server';
+import {
+  deleteReservationInPocketBase,
+  syncAuditLogToPocketBase,
+  syncReservationToPocketBase,
+} from '@/app/lib/pocketbase';
 import type {
   AdminAuditEntry,
   PaymentStatus,
@@ -30,6 +37,41 @@ function enqueueAuditMutation<T>(fn: () => Promise<T>): Promise<T> {
     () => undefined
   );
   return next;
+}
+
+async function mirrorReservationToActiveBackend(
+  reservation: StoredReservation
+): Promise<void> {
+  try {
+    if (isFirebaseBackendActive()) {
+      if (adminDb) {
+        await adminDb
+          .collection('bookings')
+          .doc(reservation.reservationNumber)
+          .set(reservation as unknown as Record<string, unknown>, { merge: true });
+      }
+      return;
+    }
+    await syncReservationToPocketBase(reservation);
+  } catch (err) {
+    console.warn('[ReservationsStore] Operational backend sync skipped:', err);
+  }
+}
+
+async function deleteReservationInActiveBackend(
+  reservationNumber: string
+): Promise<void> {
+  try {
+    if (isFirebaseBackendActive()) {
+      if (adminDb) {
+        await adminDb.collection('bookings').doc(reservationNumber).delete();
+      }
+      return;
+    }
+    await deleteReservationInPocketBase(reservationNumber);
+  } catch (err) {
+    console.warn('[ReservationsStore] Operational backend delete skipped:', err);
+  }
 }
 
 export function normalizeReservationStatus(status?: unknown): ReservationStatus {
@@ -86,7 +128,7 @@ async function writeReservationsToFile(items: StoredReservation[]): Promise<void
 export async function saveReservationToFile(
   reservation: StoredReservation
 ): Promise<StoredReservation> {
-  return enqueueReservationsMutation(async () => {
+  const saved = await enqueueReservationsMutation(async () => {
     const existing = await readReservationsFromFile();
     const idx = existing.findIndex(
       (item) => item.reservationNumber === reservation.reservationNumber
@@ -108,6 +150,9 @@ export async function saveReservationToFile(
     await writeReservationsToFile(existing);
     return existing[idx >= 0 ? idx : 0];
   });
+
+  await mirrorReservationToActiveBackend(saved);
+  return saved;
 }
 
 export async function getReservationsByEmail(email?: string | null): Promise<StoredReservation[]> {
@@ -139,7 +184,7 @@ export async function updateReservationRecord(
   reservationNumber: string,
   patch: Partial<StoredReservation> & { status?: ReservationStatus }
 ): Promise<StoredReservation | null> {
-  return enqueueReservationsMutation(async () => {
+  const updated = await enqueueReservationsMutation(async () => {
     const all = await readReservationsFromFile();
     const target = reservationNumber.trim().toLowerCase();
     const idx = all.findIndex(
@@ -147,21 +192,26 @@ export async function updateReservationRecord(
     );
     if (idx < 0) return null;
 
-    const updated = normalizeStoredReservation({
+    const nextItem = normalizeStoredReservation({
       ...all[idx],
       ...patch,
       updatedAt: new Date().toISOString(),
     });
-    all[idx] = updated;
+    all[idx] = nextItem;
     await writeReservationsToFile(all);
-    return updated;
+    return nextItem;
   });
+
+  if (updated) {
+    await mirrorReservationToActiveBackend(updated);
+  }
+  return updated;
 }
 
 export async function deleteReservationRecord(
   reservationNumber: string
 ): Promise<StoredReservation | null> {
-  return enqueueReservationsMutation(async () => {
+  const removed = await enqueueReservationsMutation(async () => {
     const all = await readReservationsFromFile();
     const target = reservationNumber.trim().toLowerCase();
     const idx = all.findIndex(
@@ -169,10 +219,15 @@ export async function deleteReservationRecord(
     );
     if (idx < 0) return null;
 
-    const [removed] = all.splice(idx, 1);
+    const [deletedItem] = all.splice(idx, 1);
     await writeReservationsToFile(all);
-    return removed;
+    return deletedItem;
   });
+
+  if (removed) {
+    await deleteReservationInActiveBackend(removed.reservationNumber);
+  }
+  return removed;
 }
 
 export interface ReservationQueryOptions {
@@ -306,19 +361,36 @@ export async function readAuditLogs(reservationNumber?: string): Promise<AdminAu
 export async function appendAuditLog(
   entry: Omit<AdminAuditEntry, 'id' | 'createdAt'>
 ): Promise<AdminAuditEntry> {
-  return enqueueAuditMutation(async () => {
+  const nextEntry = await enqueueAuditMutation(async () => {
     const existing = await readAuditLogs();
-    const nextEntry: AdminAuditEntry = {
+    const created: AdminAuditEntry = {
       ...entry,
       id: uuidv4(),
       createdAt: new Date().toISOString(),
     };
-    existing.unshift(nextEntry);
+    existing.unshift(created);
     const trimmed = existing.slice(0, 500);
     await fs.mkdir(path.dirname(AUDIT_LOG_FILE_PATH), { recursive: true });
     const tmpPath = `${AUDIT_LOG_FILE_PATH}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
     await fs.writeFile(tmpPath, JSON.stringify(trimmed, null, 2), 'utf-8');
     await fs.rename(tmpPath, AUDIT_LOG_FILE_PATH);
-    return nextEntry;
+    return created;
   });
+
+  try {
+    if (isFirebaseBackendActive()) {
+      if (adminDb) {
+        await adminDb
+          .collection('admin_audit_logs')
+          .doc(nextEntry.id)
+          .set(nextEntry as unknown as Record<string, unknown>);
+      }
+    } else {
+      await syncAuditLogToPocketBase(nextEntry);
+    }
+  } catch {
+    // non-fatal mirror
+  }
+
+  return nextEntry;
 }

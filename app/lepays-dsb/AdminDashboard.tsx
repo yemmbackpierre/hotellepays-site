@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Compass,
+  Database,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -40,6 +41,8 @@ import type { AdminSession } from '@/app/lib/adminAuth';
 import type { SiteContent } from '@/app/lib/siteContent';
 import EmailTemplatesEditor from './EmailTemplatesEditor';
 import ReservationsManager from './ReservationsManager';
+import BackendArchitectureManager from './BackendArchitectureManager';
+import FestiveEventsManager from './FestiveEventsManager';
 
 import HeaderEditor from './template_part/HeaderEditor';
 import SliderEditor from './template_part/SliderEditor';
@@ -84,7 +87,9 @@ type SectionKey =
   | 'contact'
   | 'footer'
   | 'emailTemplates'
-  | 'reservations';
+  | 'reservations'
+  | 'festiveEvents'
+  | 'system';
 
 interface NavItem {
   key: SectionKey;
@@ -185,6 +190,14 @@ const NAV_GROUPS: NavGroup[] = [
         description: 'Prestations proposées aux voyageurs',
         icon: <Sparkles className="w-4 h-4" />,
       },
+      {
+        key: 'festiveEvents',
+        title: 'Apparence & Événements festifs',
+        shortTitle: 'Événements',
+        description:
+          'Célébrations saisonnières, Studio de prévisualisation, bannières et promotions programmées',
+        icon: <Sparkles className="w-4 h-4" />,
+      },
     ],
   },
   {
@@ -248,6 +261,18 @@ const NAV_GROUPS: NavGroup[] = [
         title: 'Pied de page',
         description: 'Mentions, liens utiles et informations légales',
         icon: <PanelBottom className="w-4 h-4" />,
+      },
+    ],
+  },
+  {
+    label: 'Système & Données',
+    items: [
+      {
+        key: 'system',
+        title: 'Architecture & Sauvegardes',
+        shortTitle: 'Backends',
+        description: 'SQLite CMS indépendant, PocketBase opérationnel, Firebase et sauvegardes',
+        icon: <Database className="w-4 h-4" />,
       },
     ],
   },
@@ -404,7 +429,11 @@ export default function AdminDashboard({
     activeSection !== 'emailTemplates' &&
     !isLodgingSection;
 
-  const isFlatSection = activeSection === 'reservations' || activeSection === 'emailTemplates';
+  const isFlatSection =
+    activeSection === 'reservations' ||
+    activeSection === 'emailTemplates' ||
+    activeSection === 'festiveEvents' ||
+    activeSection === 'system';
 
   const openMediaPicker = async (cb: (url: string) => void) => {
     setPickerCallback(() => cb);
@@ -665,6 +694,19 @@ export default function AdminDashboard({
         );
       case 'reservations':
         return <ReservationsManager onNotify={notify} />;
+      case 'festiveEvents':
+        return (
+          <FestiveEventsManager
+            initialConfig={content.festiveConfig}
+            onConfigSaved={(nextConfig) =>
+              setContent((prev) => ({ ...prev, festiveConfig: nextConfig }))
+            }
+            openMediaPicker={openMediaPicker}
+            notify={notify}
+          />
+        );
+      case 'system':
+        return <BackendArchitectureManager onNotify={notify} />;
     }
   };
 

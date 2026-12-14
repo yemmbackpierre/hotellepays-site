@@ -1,5 +1,7 @@
 import { getSiteContent } from '@/app/lib/siteContent';
 import { resolveOfferFromPricings, type PricingOffer } from '@/app/lib/pricingOffer';
+import { evaluateActiveSchedule, getDakarDateTimeParts } from '@/app/lib/schedulingEngine';
+import type { AppliedPromotionSummary, ScheduledPromotionRecord, TargetRoomCategory } from '@/app/types/events';
 import type { RoomParams } from '@/app/types/hotelData';
 
 export const STANDARD_PRICES = {
@@ -15,14 +17,18 @@ export interface VerifyBookingPricingInput {
   rooms?: Record<string, RoomParams>;
   offerSlug?: string | null;
   offerPrice?: number;
+  promoCode?: string | null;
   total?: number;
 }
 
 export interface VerifiedBookingPricingResult {
   nights: number;
   roomTotalPerNight: number;
+  subtotalBeforeDiscount: number;
+  discountAmount: number;
   verifiedTotal: number;
   offer: PricingOffer | null;
+  appliedPromotion: AppliedPromotionSummary | null;
   roomBreakdown: Array<{
     key: string;
     type: string;
@@ -42,6 +48,71 @@ export function computeNightsServer(arrival?: string | null, departure?: string 
   const diff = d.getTime() - a.getTime();
   const nights = Math.ceil(diff / (1000 * 3600 * 24));
   return nights > 0 ? nights : 1;
+}
+
+function isWeekendStayInDakar(arrivalIso: string): boolean {
+  const ts = new Date(arrivalIso).getTime();
+  if (Number.isNaN(ts)) return false;
+  const parts = getDakarDateTimeParts(ts);
+  const dakarMidday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 12, 0, 0));
+  const day = dakarMidday.getUTCDay(); // 5 = Fri, 6 = Sat, 0 = Sun
+  return day === 5 || day === 6 || day === 0;
+}
+
+function computePromotionDiscountForBooking(
+  promo: ScheduledPromotionRecord,
+  roomBreakdown: VerifiedBookingPricingResult['roomBreakdown'],
+  nights: number,
+  arrivalIso: string
+): { eligible: boolean; reason?: string; discountXof: number } {
+  const rule = promo.commercialRule;
+  if (!rule || !rule.appliesDiscount) {
+    return { eligible: false, reason: 'Cette opération ne propose pas de remise tarifaire.', discountXof: 0 };
+  }
+
+  const minNights = Number(rule.minNights || 1);
+  if (nights < minNights) {
+    return {
+      eligible: false,
+      reason: `Cette offre nécessite un séjour minimum de ${minNights} nuit(s).`,
+      discountXof: 0,
+    };
+  }
+
+  if (rule.weekendOnly && !isWeekendStayInDakar(arrivalIso)) {
+    return {
+      eligible: false,
+      reason: 'Cette offre est valable uniquement pour les arrivées du week-end (ven-dim).',
+      discountXof: 0,
+    };
+  }
+
+  const targets = Array.isArray(rule.targetRoomTypes) ? rule.targetRoomTypes : [];
+  const eligibleSubtotal = roomBreakdown.reduce((sum, rb) => {
+    if (targets.length === 0 || targets.includes(rb.type as TargetRoomCategory)) {
+      return sum + rb.subtotal;
+    }
+    return sum;
+  }, 0);
+
+  if (eligibleSubtotal <= 0) {
+    return {
+      eligible: false,
+      reason: "Cette promotion ne s'applique pas aux catégories de chambres sélectionnées.",
+      discountXof: 0,
+    };
+  }
+
+  let discountXof = 0;
+  if (rule.discountType === 'percent') {
+    const clampedPct = Math.min(70, Math.max(0, Number(rule.discountValue) || 0));
+    discountXof = Math.round((eligibleSubtotal * clampedPct) / 100);
+  } else {
+    const fixed = Math.max(0, Number(rule.discountValue) || 0);
+    discountXof = Math.min(eligibleSubtotal, Math.round(fixed));
+  }
+
+  return { eligible: discountXof > 0, discountXof };
 }
 
 export async function verifyAndComputeBookingPricing(
@@ -149,7 +220,85 @@ export async function verifyAndComputeBookingPricing(
     });
   }
 
-  const verifiedTotal = roomTotalPerNight * nights;
+  const subtotalBeforeDiscount = roomTotalPerNight * nights;
+  if (subtotalBeforeDiscount <= 0) {
+    throw new Error('Le montant calculé de la réservation est invalide.');
+  }
+
+  // Server-authoritative evaluation of scheduled commercial promotions in Africa/Dakar
+  const scheduleEval = evaluateActiveSchedule(siteContent.festiveConfig, Date.now());
+  const requestedPromoCode =
+    typeof input.promoCode === 'string' ? input.promoCode.trim().toUpperCase() : '';
+
+  let appliedPromotion: AppliedPromotionSummary | null = null;
+  let discountAmount = 0;
+
+  if (requestedPromoCode) {
+    const matchingPromo = scheduleEval.activePromotions.find(
+      (p) =>
+        p.commercialRule?.appliesDiscount &&
+        (p.commercialRule.promoCode || '').trim().toUpperCase() === requestedPromoCode
+    );
+    if (!matchingPromo) {
+      throw new Error(
+        `Le code promo « ${requestedPromoCode} » est invalide, expiré ou inactif (heure Africa/Dakar).`
+      );
+    }
+    const evalRes = computePromotionDiscountForBooking(
+      matchingPromo,
+      roomBreakdown,
+      nights,
+      input.arrival
+    );
+    if (!evalRes.eligible) {
+      throw new Error(evalRes.reason || "Ce code promo n'est pas applicable à ce séjour.");
+    }
+    discountAmount = evalRes.discountXof;
+    appliedPromotion = {
+      id: matchingPromo.id,
+      title: matchingPromo.title,
+      kind: matchingPromo.kind,
+      promoCode: requestedPromoCode,
+      discountType: matchingPromo.commercialRule.discountType,
+      discountValue: matchingPromo.commercialRule.discountValue,
+      discountAmountXof: discountAmount,
+    };
+  } else if (!verifiedOffer) {
+    // Evaluate best automatic published active promotion when no explicit offer/code overrides it
+    let bestPromo: ScheduledPromotionRecord | null = null;
+    let bestDiscount = 0;
+    for (const promo of scheduleEval.activePromotions) {
+      if (!promo.commercialRule?.appliesDiscount || !promo.commercialRule.automaticApply) {
+        continue;
+      }
+      if (promo.commercialRule.promoCode && promo.commercialRule.promoCode.trim().length > 0) {
+        continue;
+      }
+      const evalRes = computePromotionDiscountForBooking(
+        promo,
+        roomBreakdown,
+        nights,
+        input.arrival
+      );
+      if (evalRes.eligible && evalRes.discountXof > bestDiscount) {
+        bestDiscount = evalRes.discountXof;
+        bestPromo = promo;
+      }
+    }
+    if (bestPromo && bestDiscount > 0) {
+      discountAmount = bestDiscount;
+      appliedPromotion = {
+        id: bestPromo.id,
+        title: bestPromo.title,
+        kind: bestPromo.kind,
+        discountType: bestPromo.commercialRule.discountType,
+        discountValue: bestPromo.commercialRule.discountValue,
+        discountAmountXof: discountAmount,
+      };
+    }
+  }
+
+  const verifiedTotal = Math.max(0, subtotalBeforeDiscount - discountAmount);
   if (verifiedTotal <= 0) {
     throw new Error('Le montant calculé de la réservation est invalide.');
   }
@@ -159,14 +308,19 @@ export async function verifyAndComputeBookingPricing(
     Number.isFinite(Number(input.total)) &&
     Number(input.total) !== verifiedTotal
   ) {
-    throw new Error('Le montant total envoyé ne correspond pas au tarif vérifié côté serveur.');
+    throw new Error(
+      'Le montant total envoyé ne correspond pas au tarif vérifié côté serveur (règles commerciales Africa/Dakar).'
+    );
   }
 
   return {
     nights,
     roomTotalPerNight,
+    subtotalBeforeDiscount,
+    discountAmount,
     verifiedTotal,
     offer: verifiedOffer,
+    appliedPromotion,
     roomBreakdown,
   };
 }

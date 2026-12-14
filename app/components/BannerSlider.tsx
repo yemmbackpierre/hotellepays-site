@@ -11,6 +11,7 @@ import "swiper/css/navigation";
 
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
+import { useFestiveExperience } from "@/app/components/festive/FestiveExperienceProvider";
 
 type Slide = {
     title: string;
@@ -27,6 +28,12 @@ type BannerSliderProps = {
 
 const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
     const bannerRef = useRef<HTMLDivElement>(null);
+    const festiveCtx = useFestiveExperience();
+    const activeEvent = festiveCtx?.evaluation?.activeEvent ?? null;
+    const motionPref = festiveCtx?.motionPref ?? "normal";
+    const enableSectionAnim =
+        Boolean(activeEvent?.theme?.animations?.sectionAnimations) &&
+        motionPref !== "off";
 
     useEffect(() => {
         if (!bannerRef.current) return;
@@ -49,7 +56,12 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
     }, []);
 
     return (
-        <section className="banner-area p-relative overflow-hidden" ref={bannerRef}>
+        <section
+            className={`banner-area p-relative overflow-hidden transition-all duration-700 ${
+                enableSectionAnim ? "festive-section-active" : ""
+            }`}
+            ref={bannerRef}
+        >
             <div className="banner-wrapper p-relative">
                 <Swiper
                     modules={[Navigation, Autoplay]}

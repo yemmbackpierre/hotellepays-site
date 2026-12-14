@@ -1,5 +1,45 @@
 [
   {
+    "action": "system.backend_switched",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Architecture backend basculée vers : SQLite + PocketBase (Par défaut)",
+    "id": "8c6bfac4-d3b5-4b0f-9bc0-563d527427b3",
+    "createdAt": "2026-12-14T02:21:38.378Z"
+  },
+  {
+    "action": "system.backend_switched",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Architecture backend basculée vers : Firebase (Alternative)",
+    "id": "30afe3ea-c228-4542-a024-eb1d9f456dc3",
+    "createdAt": "2026-12-14T02:21:37.370Z"
+  },
+  {
+    "action": "system.sqlite_backup_restored",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Base SQLite restaurée depuis cms-sqlite-2026-12-14T02-21-35-438Z-e2e-verify.sqlite (copie de sûreté : cms-sqlite-2026-12-14T02-21-36-423Z-pre-restore.sqlite).",
+    "id": "9c8fb8a3-ff3d-4b5e-b6bf-ada6ad3a100e",
+    "createdAt": "2026-12-14T02:21:36.654Z"
+  },
+  {
+    "action": "system.sqlite_backup_created",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Sauvegarde SQLite créée : cms-sqlite-2026-12-14T02-21-35-438Z-e2e-verify.sqlite (303104 octets).",
+    "id": "5a0b6f6b-2e17-4aff-a1f3-3d75b0ea0402",
+    "createdAt": "2026-12-14T02:21:35.650Z"
+  },
+  {
+    "action": "system.cms_snapshot_to_sqlite",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Enregistrement manuel du CMS dans SQLite (19 sections, 8 articles).",
+    "id": "e0c5e01c-cae8-45e6-9ca2-eedb43cd65bf",
+    "createdAt": "2026-12-14T02:21:34.938Z"
+  },
+  {
     "action": "reservation.deleted",
     "reservationNumber": "RCHLP0013B8AB9F",
     "actorEmail": "admin@hotellepays.com",

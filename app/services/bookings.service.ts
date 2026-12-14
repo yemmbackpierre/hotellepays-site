@@ -1,5 +1,4 @@
 import { v4 as uuidv4 } from 'uuid';
-import { isPBEnabled, getServerPocketBase } from '../lib/pocketbase';
 import {
   getReservationByNumber,
   getReservationsByEmail,
@@ -16,6 +15,7 @@ import type {
 } from '../types/reservation';
 import type { Customer, RoomParams } from '../types/hotelData';
 import type { PricingOffer } from '../lib/pricingOffer';
+import type { AppliedPromotionSummary } from '../types/events';
 
 export interface CreateBookingInput {
   reservationNumber?: string;
@@ -29,6 +29,8 @@ export interface CreateBookingInput {
   customer?: Customer;
   total_amount?: number;
   total?: number;
+  subtotalBeforeDiscount?: number;
+  appliedPromotion?: AppliedPromotionSummary | null;
   currency?: ReservationCurrencyInfo;
   offer?: PricingOffer | null;
   label?: string;
@@ -180,6 +182,10 @@ export const bookingsService = {
         whatsapp: Boolean(payload.customer!.whatsapp),
       },
       total: Number(payload.total_amount ?? payload.total ?? 0),
+      ...(typeof payload.subtotalBeforeDiscount === 'number'
+        ? { subtotalBeforeDiscount: payload.subtotalBeforeDiscount }
+        : {}),
+      ...(payload.appliedPromotion ? { appliedPromotion: payload.appliedPromotion } : {}),
       currency: payload.currency,
       offer: payload.offer ?? null,
       label: payload.label,
@@ -199,64 +205,21 @@ export const bookingsService = {
       createdAt: payload.createdAt || new Date().toISOString(),
     };
 
-    // Always persist in local JSON store so Admin (/lepays-dsb) & My Reservations read it immediately
+    // Persist locally and synchronize to active operational backend (PocketBase default / Firebase alternative)
     await saveReservationToFile(storedRecord);
 
-    // Read-back verification to guarantee persistence on disk
+    // Read-back verification to guarantee persistence
     const verifiedSaved = await getReservationByNumber(reservationNumber);
     if (!verifiedSaved) {
       throw new Error("Échec de vérification de l'enregistrement de la réservation en base de données.");
     }
 
-    if (!isPBEnabled()) {
-      return {
-        reservation_number: reservationNumber,
-        persisted: true,
-        duplicate: false,
-        reservation: verifiedSaved,
-      };
-    }
-
-    // Optional PocketBase persistence when explicitly enabled
-    const pb = await getServerPocketBase();
-    try {
-      const pbCollection = pb as unknown as {
-        collection: (name: string) => {
-          create: (data: Record<string, unknown>) => Promise<{ reservation_number?: string }>;
-        };
-      };
-      const created = await pbCollection.collection('bookings').create({
-        reservation_number: reservationNumber,
-        checkIn: storedRecord.arrival,
-        checkOut: storedRecord.departure,
-        numRooms: storedRecord.numRooms,
-        rooms: storedRecord.rooms,
-        extras: storedRecord.extras,
-        customer: storedRecord.customer,
-        status: storedRecord.status,
-        total_amount: storedRecord.total,
-        currency: storedRecord.currency?.code || 'XOF',
-        offer: storedRecord.offer || null,
-        nights: storedRecord.nights,
-        notes: storedRecord.note_private || '',
-      });
-      return {
-        reservation_number: created.reservation_number || reservationNumber,
-        persisted: true,
-        duplicate: false,
-        pbRecord: created,
-        reservation: verifiedSaved,
-      };
-    } catch (err) {
-      console.error('PocketBase booking creation failed (kept in local store)', err);
-      return {
-        reservation_number: reservationNumber,
-        persisted: true,
-        duplicate: false,
-        reservation: verifiedSaved,
-        warning: String(err),
-      };
-    }
+    return {
+      reservation_number: reservationNumber,
+      persisted: true,
+      duplicate: false,
+      reservation: verifiedSaved,
+    };
   },
 
   listByEmail: async (email?: string | null): Promise<StoredReservation[]> => {

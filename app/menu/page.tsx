@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { suggestKeywords } from '@/app/lib/seo';
 import React from 'react';
 import Breadcrumb from "@/app/layouts/Breadcrumb";
+import SpecialMenuHighlight from "@/app/components/festive/SpecialMenuHighlight";
 
 const title = 'Menu - Hôtel Le Pays';
 const description = 'Consultez le menu du restaurant de l\'Hôtel Le Pays.';
@@ -22,6 +23,7 @@ export default function MenuPage() {
         <>
             <Breadcrumb paths={tpaths} title={"Menu"} backgroundImage={'/assets/images/resource/page-title-bg.png'} />
             <section className="container pt-40 pb-40">
+                <SpecialMenuHighlight />
                 <div style={{ position: 'relative', paddingBottom: '75%', height: 0, overflow: 'hidden' }}>
                     <iframe
                         src="https://sendou.hotellepays.com/takepos/public/menu.php"
