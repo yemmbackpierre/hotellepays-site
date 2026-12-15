@@ -403,10 +403,150 @@ body {
   .dsb-sheet-enter,
   .dsb-drawer-enter,
   .festive-anim,
-  .festive-anim * {
+  .festive-anim *,
+  .festive-fall,
+  .festive-rise,
+  .festive-twinkle,
+  .festive-lantern-sway,
+  .festive-gentle-glide,
+  .festive-emoji-float,
+  .festive-banner-shimmer {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ==================== STICKY HEADER & PAGE WRAPPER FIX ==================== */
+.page-wrapper {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+.lepays-nav-dropdown,
+.lepays-sticky-has-sub {
+  position: relative;
+}
+
+.lepays-dropdown-menu,
+.lepays-sticky-sub {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 215px;
+  padding: 8px 0;
+  margin: 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid rgba(28, 23, 20, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(17, 17, 17, 0.14);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+  z-index: 9998;
+}
+
+.lepays-nav-dropdown:hover > .lepays-dropdown-menu,
+.lepays-nav-dropdown:focus-within > .lepays-dropdown-menu,
+.lepays-sticky-has-sub:hover > .lepays-sticky-sub,
+.lepays-sticky-has-sub:focus-within > .lepays-sticky-sub {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.lepays-dropdown-menu li a,
+.lepays-sticky-sub li a {
+  display: block;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.lepays-dropdown-menu li a:hover,
+.lepays-sticky-sub li a:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  opacity: 0.92;
+}
+
+.lepays-sticky-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 2px;
+  white-space: nowrap;
+  transition: opacity 0.15s ease, color 0.2s ease;
+}
+
+.lepays-sticky-link:hover {
+  opacity: 0.85;
+}
+
+/* ==================== GLOBAL FESTIVE THEME HOOKS (HTML[DATA-FESTIVE-EVENT]) ==================== */
+html[data-festive-event] .sec-title h2,
+html[data-festive-event] .section-title,
+html[data-festive-event] .banner-title {
+  font-family: var(--festive-font-display, inherit);
+}
+
+html[data-festive-event] .sec-title .sub-title,
+html[data-festive-event] .sub-title {
+  color: var(--festive-primary, #5A0A0A) !important;
+}
+
+html[data-festive-event] .theme-btn {
+  background-color: var(--festive-primary, #5A0A0A) !important;
+  border-color: var(--festive-accent, #E5B869) !important;
+  transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+html[data-festive-event] .theme-btn-main:hover .theme-btn {
+  background-color: var(--festive-secondary, #9A6B1E) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+html[data-festive-event] .room-block-island .inner-block,
+html[data-festive-event] .service-block .inner-box,
+html[data-festive-event] .news-block .inner-box {
+  border-color: color-mix(in srgb, var(--festive-accent, #E5B869) 35%, #E6E2DC) !important;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+html[data-festive-event] .room-block-island .inner-block:hover,
+html[data-festive-event] .service-block .inner-box:hover {
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--festive-primary, #5A0A0A) 16%, transparent) !important;
+}
+
+html[data-festive-event] .main-footer,
+html[data-festive-event] footer {
+  border-top: 3px solid var(--festive-accent, #E5B869);
+}
+
+html[data-festive-event][data-festive-intensity="balanced"] .page-wrapper::before,
+html[data-festive-event][data-festive-intensity="immersive"] .page-wrapper::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--festive-accent, #E5B869) 14%, transparent) 0%, transparent 45%),
+    radial-gradient(circle at 88% 72%, color-mix(in srgb, var(--festive-primary, #5A0A0A) 12%, transparent) 0%, transparent 48%);
+}
+
+html[data-festive-event][data-festive-intensity="immersive"] .festive-section-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--festive-accent, #E5B869) 18%, transparent) 0%, transparent 62%);
 }
 
 /* ==================== FESTIVE EXPERIENCE ANIMATIONS (GPU-COMPOSITED) ==================== */
@@ -416,10 +556,10 @@ body {
     opacity: 0;
   }
   12% {
-    opacity: var(--festive-opacity, 0.72);
+    opacity: var(--festive-opacity, 0.78);
   }
   88% {
-    opacity: var(--festive-opacity, 0.72);
+    opacity: var(--festive-opacity, 0.78);
   }
   100% {
     transform: translate3d(var(--festive-drift, 18px), 108vh, 0) rotate(var(--festive-rot, 160deg));
@@ -433,10 +573,10 @@ body {
     opacity: 0;
   }
   15% {
-    opacity: var(--festive-opacity, 0.68);
+    opacity: var(--festive-opacity, 0.76);
   }
   85% {
-    opacity: var(--festive-opacity, 0.68);
+    opacity: var(--festive-opacity, 0.76);
   }
   100% {
     transform: translate3d(var(--festive-drift, -14px), -14%, 0) scale(1.06);
@@ -447,11 +587,11 @@ body {
 @keyframes festiveTwinkle {
   0%, 100% {
     transform: scale(0.85) rotate(0deg);
-    opacity: 0.28;
+    opacity: 0.35;
   }
   50% {
-    transform: scale(1.12) rotate(12deg);
-    opacity: 0.85;
+    transform: scale(1.16) rotate(12deg);
+    opacity: 0.92;
   }
 }
 
@@ -469,7 +609,18 @@ body {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -6px, 0);
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes festiveEmojiFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg) scale(0.95);
+    opacity: var(--festive-opacity, 0.75);
+  }
+  50% {
+    transform: translate3d(var(--festive-drift, 10px), -14px, 0) rotate(6deg) scale(1.06);
+    opacity: 0.95;
   }
 }
 
@@ -508,8 +659,14 @@ body {
   will-change: transform;
 }
 
+.festive-emoji-float {
+  animation: festiveEmojiFloat var(--festive-dur, 6s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 .festive-banner-shimmer {
   animation: festiveBannerShimmer 6s ease-in-out infinite;
   will-change: transform;
 }
+
 

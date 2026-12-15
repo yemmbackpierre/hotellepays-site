@@ -13,6 +13,12 @@ import {
   X,
 } from 'lucide-react';
 import { defaultheaderData } from '@/app/types/hotelData';
+import { useFestiveExperience } from '@/app/components/festive/FestiveExperienceProvider';
+import {
+  getDefaultHeaderEmoji,
+  getFestiveContrastText,
+  hexToRgba,
+} from '@/app/lib/festiveThemeUtils';
 
 const JOTFORM_EMBED_SRC =
   'https://cdn.jotfor.ms/agent/embedjs/019ba0e88d9a75818a9eb585e5e34a649697/embed.js';
@@ -40,6 +46,17 @@ function OfficialWhatsAppIcon({ className = 'w-5 h-5' }: { className?: string })
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
+  const festiveCtx = useFestiveExperience();
+  const activeEvent = festiveCtx?.activeEvent ?? null;
+  const isThemed = Boolean(activeEvent && activeEvent.theme.headerThemed !== false);
+  const primaryColor = isThemed ? activeEvent!.theme.primaryColor : '#5A0A0A';
+  const accentColor = isThemed ? activeEvent!.theme.accentColor : '#E5B869';
+  const bannerBg = isThemed ? activeEvent!.theme.bannerBgColor : '#1C1714';
+  const festiveEmoji = isThemed
+    ? activeEvent!.theme.headerEmoji?.trim() ||
+      getDefaultHeaderEmoji(activeEvent!.theme.decorationPreset)
+    : '';
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [fallbackDrawerOpen, setFallbackDrawerOpen] = useState(false);
   const [aiBubbleVisible, setAiBubbleVisible] = useState(false);
@@ -52,7 +69,6 @@ export default function MobileBottomNav() {
     (item) => item.type === 'phone'
   );
 
-  // Synchronise l'état du menu existant (.mobile-menu) + ferme automatiquement au changement de route
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
@@ -117,7 +133,6 @@ export default function MobileBottomNav() {
       return;
     }
 
-    // Fallback sur les routes isolées (ex. /booking) où le header classique n'est pas monté
     setFallbackDrawerOpen((prev) => !prev);
   }, []);
 
@@ -147,8 +162,6 @@ export default function MobileBottomNav() {
     document.body.classList.toggle('mobile-ai-bubble-visible', willShow);
     setAiBubbleVisible(willShow);
 
-    // Si l'utilisateur affiche la bulle depuis une route où LegacyScripts n'est pas monté (ex. /booking),
-    // on charge uniquement le script officiel existant sans créer un second widget.
     if (
       willShow &&
       !document.querySelector(`script[src="${JOTFORM_EMBED_SRC}"]`) &&
@@ -182,10 +195,17 @@ export default function MobileBottomNav() {
             onClick={() => setFallbackDrawerOpen(false)}
             className="absolute inset-0 bg-black/60 backdrop-blur-xs border-0"
           />
-          <nav className="relative z-10 w-[290px] max-w-[85vw] h-full bg-[#1C1714] text-white flex flex-col shadow-2xl overflow-y-auto">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-              <span className="font-semibold text-base tracking-tight text-white">
-                Hôtel Le Pays · Sendou
+          <nav
+            className="relative z-10 w-[290px] max-w-[85vw] h-full text-white flex flex-col shadow-2xl overflow-y-auto"
+            style={{ backgroundColor: bannerBg }}
+          >
+            <div
+              className="flex items-center justify-between px-5 py-4 border-b"
+              style={{ borderColor: hexToRgba(accentColor, 0.25) }}
+            >
+              <span className="font-semibold text-base tracking-tight text-white flex items-center gap-1.5">
+                {festiveEmoji && <span aria-hidden="true">{festiveEmoji}</span>}
+                <span>Hôtel Le Pays · Sendou</span>
               </span>
               <button
                 type="button"
@@ -201,9 +221,14 @@ export default function MobileBottomNav() {
               <Link
                 href="/booking/"
                 onClick={() => setFallbackDrawerOpen(false)}
-                className="flex items-center justify-center gap-2.5 w-full min-h-[52px] px-4 py-3 rounded-xl bg-[#5A0A0A] hover:bg-[#6B0F0F] text-white text-base font-bold shadow-[0_6px_18px_rgba(90,10,10,0.45)] border border-white/15 no-underline active:scale-[0.98] transition"
+                className="flex items-center justify-center gap-2.5 w-full min-h-[52px] px-4 py-3 rounded-xl text-base font-bold border border-white/15 no-underline active:scale-[0.98] transition"
+                style={{
+                  backgroundColor: isThemed ? accentColor : '#5A0A0A',
+                  color: isThemed ? getFestiveContrastText(accentColor) : '#FFFFFF',
+                  boxShadow: `0 6px 18px ${hexToRgba(primaryColor, 0.45)}`,
+                }}
               >
-                <CalendarCheck className="w-5 h-5 shrink-0 text-amber-200" aria-hidden="true" />
+                <CalendarCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
                 <span>Réserver maintenant</span>
               </Link>
             </div>
@@ -213,7 +238,10 @@ export default function MobileBottomNav() {
                 <li key={item.title} className="m-0">
                   {item.subMenu && item.subMenu.length > 0 ? (
                     <div className="space-y-1 pt-1">
-                      <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">
+                      <div
+                        className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider"
+                        style={{ color: accentColor }}
+                      >
                         {item.title}
                       </div>
                       {item.subMenu.map((sub) => (
@@ -255,7 +283,7 @@ export default function MobileBottomNav() {
                   href={phoneContact.link}
                   className="flex items-center justify-center gap-2 w-full min-h-[42px] rounded-xl bg-white/10 text-white/90 text-xs font-medium no-underline"
                 >
-                  <Phone className="w-3.5 h-3.5 text-amber-300" />
+                  <Phone className="w-3.5 h-3.5" style={{ color: accentColor }} />
                   <span>{phoneContact.value}</span>
                 </a>
               )}
@@ -267,23 +295,28 @@ export default function MobileBottomNav() {
       {/* Barre de navigation mobile fixe en bas (Mobile & Tablette uniquement) */}
       <nav
         aria-label="Navigation rapide mobile"
-        className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-[9990] bg-white/95 backdrop-blur-md border-t border-[#E6E2DC] shadow-[0_-6px_22px_rgba(28,23,20,0.09)] pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+        className="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-[9990] bg-white/95 backdrop-blur-md border-t shadow-[0_-6px_22px_rgba(28,23,20,0.09)] pb-[max(0.375rem,env(safe-area-inset-bottom))]"
+        style={{
+          borderTopColor: isThemed ? hexToRgba(accentColor, 0.45) : '#E6E2DC',
+        }}
       >
         <div className="grid grid-cols-4 items-stretch max-w-xl mx-auto px-1 pt-1">
           {/* 1. Accueil */}
           <Link
             href="/"
             aria-current={isHomeActive ? 'page' : undefined}
-            className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl no-underline select-none active:scale-[0.94] transition-all duration-150 ${
+            className="relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl no-underline select-none active:scale-[0.94] transition-all duration-150"
+            style={
               isHomeActive
-                ? 'text-[#5A0A0A] bg-[#5A0A0A]/[0.06]'
-                : 'text-[#6B6056] hover:text-[#1C1714]'
-            }`}
+                ? { color: primaryColor, backgroundColor: hexToRgba(primaryColor, 0.08) }
+                : { color: '#6B6056' }
+            }
           >
             {isHomeActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full bg-[#5A0A0A]"
+                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full"
+                style={{ backgroundColor: primaryColor }}
               />
             )}
             <Home
@@ -305,16 +338,18 @@ export default function MobileBottomNav() {
             onClick={handleToggleMenu}
             aria-expanded={isMenuActive}
             aria-label={isMenuActive ? 'Fermer le menu' : 'Ouvrir le menu'}
-            className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl border-0 bg-transparent cursor-pointer select-none active:scale-[0.94] transition-all duration-150 ${
+            className="relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl border-0 bg-transparent cursor-pointer select-none active:scale-[0.94] transition-all duration-150"
+            style={
               isMenuActive
-                ? 'text-[#5A0A0A] bg-[#5A0A0A]/[0.06]'
-                : 'text-[#6B6056] hover:text-[#1C1714]'
-            }`}
+                ? { color: primaryColor, backgroundColor: hexToRgba(primaryColor, 0.08) }
+                : { color: '#6B6056' }
+            }
           >
             {isMenuActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full bg-[#5A0A0A]"
+                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full"
+                style={{ backgroundColor: primaryColor }}
               />
             )}
             {isMenuActive ? (
@@ -344,7 +379,7 @@ export default function MobileBottomNav() {
             </span>
           </button>
 
-          {/* 4. Chat IA : affiche ou masque simplement la bulle du chatbot existant */}
+          {/* 4. Chat IA */}
           <button
             type="button"
             onClick={handleToggleAiBubble}
@@ -354,20 +389,23 @@ export default function MobileBottomNav() {
                 ? 'Masquer la bulle Chat IA'
                 : 'Afficher la bulle Chat IA'
             }
-            className={`relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl border-0 bg-transparent cursor-pointer select-none active:scale-[0.94] transition-all duration-150 ${
+            className="relative flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-xl border-0 bg-transparent cursor-pointer select-none active:scale-[0.94] transition-all duration-150"
+            style={
               aiBubbleVisible
-                ? 'text-[#5A0A0A] bg-[#5A0A0A]/[0.06]'
-                : 'text-[#6B6056] hover:text-[#1C1714]'
-            }`}
+                ? { color: primaryColor, backgroundColor: hexToRgba(primaryColor, 0.08) }
+                : { color: '#6B6056' }
+            }
           >
             {aiBubbleVisible && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full bg-[#5A0A0A]"
+                className="absolute top-0 inset-x-4 h-[2.5px] rounded-b-full"
+                style={{ backgroundColor: primaryColor }}
               />
             )}
             <BotMessageSquare
-              className="w-5 h-5 shrink-0 text-[#5A0A0A]"
+              className="w-5 h-5 shrink-0"
+              style={{ color: primaryColor }}
               strokeWidth={aiBubbleVisible ? 2.25 : 1.9}
             />
             <span

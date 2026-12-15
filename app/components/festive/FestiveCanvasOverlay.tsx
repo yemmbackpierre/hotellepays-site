@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import type { FestiveThemeConfig, VisitorMotionPreference } from '@/app/types/events';
+import { getPresetEmojis } from '@/app/lib/festiveThemeUtils';
 import FestiveCharacterSvg from './FestiveCharacterSvg';
 
 interface FestiveCanvasOverlayProps {
@@ -30,10 +31,10 @@ function buildSeeds(count: number, offset = 0): ParticleSeed[] {
       id: idx,
       leftPct: (idx * 17 + 7) % 94 + 3,
       topPct: (idx * 23 + 11) % 86 + 6,
-      sizePx: 10 + ((idx * 5) % 10),
+      sizePx: 11 + ((idx * 5) % 11),
       delaySec: -((idx * 1.7) % 10),
-      durFactor: 0.8 + ((idx % 5) * 0.14),
-      driftPx: ((idx % 2 === 0 ? 1 : -1) * (10 + (idx % 16))),
+      durFactor: 0.78 + ((idx % 5) * 0.14),
+      driftPx: (idx % 2 === 0 ? 1 : -1) * (12 + (idx % 18)),
       rotDeg: (idx % 2 === 0 ? 1 : -1) * (90 + (idx % 120)),
     });
   }
@@ -41,9 +42,9 @@ function buildSeeds(count: number, offset = 0): ParticleSeed[] {
 }
 
 const SPEED_SECONDS: Record<FestiveThemeConfig['speed'], number> = {
-  slow: 16,
-  normal: 11.5,
-  lively: 7.8,
+  slow: 15.5,
+  normal: 11,
+  lively: 7.4,
 };
 
 export default function FestiveCanvasOverlay({
@@ -78,24 +79,29 @@ export default function FestiveCanvasOverlay({
 
   const effectiveDevice = viewportMode === 'auto' ? detectedDevice : viewportMode;
   const animationsDisabled = prefersReducedMotion || motionPref === 'off';
-  const effectiveIntensity =
-    motionPref === 'subtle' ? 'subtle' : theme.intensity || 'subtle';
 
-  // Adaptive density cap for smooth 60fps performance across devices
+  const normalizedThemeIntensity =
+    theme.intensity === 'normal' ? 'balanced' : theme.intensity || 'balanced';
+  const effectiveIntensity: 'subtle' | 'balanced' | 'immersive' =
+    motionPref === 'subtle' ? 'subtle' : normalizedThemeIntensity;
+
   const maxParticlesPerGroup = useMemo(() => {
     if (animationsDisabled) return 0;
     const base =
       effectiveDevice === 'mobile'
-        ? 4
+        ? 5
         : effectiveDevice === 'tablet'
-          ? 7
-          : 11;
-    return effectiveIntensity === 'subtle' ? Math.max(3, Math.floor(base * 0.65)) : base;
+          ? 9
+          : 14;
+    if (effectiveIntensity === 'subtle') return Math.max(3, Math.floor(base * 0.55));
+    if (effectiveIntensity === 'immersive') return Math.round(base * 1.35);
+    return base;
   }, [animationsDisabled, effectiveDevice, effectiveIntensity]);
 
   const baseDuration = SPEED_SECONDS[theme.speed || 'normal'];
   const anims = theme.animations;
-  const opacityTarget = effectiveIntensity === 'subtle' ? 0.56 : 0.82;
+  const opacityTarget =
+    effectiveIntensity === 'subtle' ? 0.62 : effectiveIntensity === 'immersive' ? 0.94 : 0.82;
 
   const snowflakes = useMemo(
     () => (anims.snowflakes ? buildSeeds(maxParticlesPerGroup, 1) : []),
@@ -106,11 +112,11 @@ export default function FestiveCanvasOverlay({
     [anims.stars, maxParticlesPerGroup]
   );
   const hearts = useMemo(
-    () => (anims.hearts ? buildSeeds(Math.max(2, Math.floor(maxParticlesPerGroup * 0.75)), 3) : []),
+    () => (anims.hearts ? buildSeeds(Math.max(3, Math.floor(maxParticlesPerGroup * 0.8)), 3) : []),
     [anims.hearts, maxParticlesPerGroup]
   );
   const flowers = useMemo(
-    () => (anims.flowers ? buildSeeds(Math.max(2, Math.floor(maxParticlesPerGroup * 0.75)), 4) : []),
+    () => (anims.flowers ? buildSeeds(Math.max(3, Math.floor(maxParticlesPerGroup * 0.8)), 4) : []),
     [anims.flowers, maxParticlesPerGroup]
   );
   const confetti = useMemo(
@@ -123,17 +129,65 @@ export default function FestiveCanvasOverlay({
   );
   const lanterns = useMemo(() => {
     if (!anims.lanterns || animationsDisabled) return [];
-    const count = effectiveDevice === 'mobile' ? 2 : effectiveDevice === 'tablet' ? 3 : 4;
-    const positions = [6, 18, 82, 93];
+    const count = effectiveDevice === 'mobile' ? 2 : effectiveDevice === 'tablet' ? 4 : 6;
+    const positions = [5, 14, 24, 76, 86, 94];
     return positions.slice(0, count).map((leftPct, idx) => ({
       id: idx,
       leftPct,
-      stringLen: idx % 2 === 0 ? 34 : 52,
-      delaySec: -(idx * 1.4),
+      stringLen: idx % 2 === 0 ? 32 : 52,
+      delaySec: -(idx * 1.3),
     }));
   }, [anims.lanterns, animationsDisabled, effectiveDevice]);
 
-  const positionClass = contained ? 'absolute inset-0' : 'fixed inset-0';
+  // Animated perimeter emojis (never blocking center content)
+  const themedEmojiItems = useMemo(() => {
+    if (anims.themedEmojis === false || animationsDisabled) return [];
+    const palette = getPresetEmojis(theme.decorationPreset);
+    if (theme.headerEmoji?.trim() && !palette.includes(theme.headerEmoji.trim())) {
+      palette.unshift(theme.headerEmoji.trim());
+    }
+    const edgeCoords = [
+      { leftPct: 3, topPct: 16 },
+      { leftPct: 93, topPct: 18 },
+      { leftPct: 4, topPct: 48 },
+      { leftPct: 92, topPct: 46 },
+      { leftPct: 5, topPct: 76 },
+      { leftPct: 91, topPct: 72 },
+      { leftPct: 12, topPct: 28 },
+      { leftPct: 86, topPct: 30 },
+    ];
+    const maxCount =
+      effectiveDevice === 'mobile'
+        ? effectiveIntensity === 'subtle'
+          ? 2
+          : 4
+        : effectiveIntensity === 'subtle'
+          ? 4
+          : effectiveIntensity === 'immersive'
+            ? 8
+            : 6;
+
+    return edgeCoords.slice(0, maxCount).map((pos, idx) => ({
+      id: idx,
+      emoji: palette[idx % palette.length],
+      leftPct: pos.leftPct,
+      topPct: pos.topPct,
+      sizePx: effectiveDevice === 'mobile' ? 18 : effectiveIntensity === 'immersive' ? 26 : 22,
+      delaySec: -(idx * 1.15),
+      durSec: Math.max(4, Math.round(baseDuration * (0.45 + (idx % 3) * 0.12))),
+      driftPx: idx % 2 === 0 ? 10 : -10,
+    }));
+  }, [
+    anims.themedEmojis,
+    animationsDisabled,
+    theme.decorationPreset,
+    theme.headerEmoji,
+    effectiveDevice,
+    effectiveIntensity,
+    baseDuration,
+  ]);
+
+  const positionClass = contained ? 'absolute inset-0 z-[20]' : 'fixed inset-0 z-[120]';
 
   if (animationsDisabled) {
     return null;
@@ -142,23 +196,27 @@ export default function FestiveCanvasOverlay({
   return (
     <div
       aria-hidden="true"
-      className={`${positionClass} z-[15] pointer-events-none overflow-hidden select-none festive-anim`}
+      className={`${positionClass} pointer-events-none overflow-hidden select-none festive-anim`}
     >
-      {/* Subtle Ambient Background Decoration / Corner Halos */}
+      {/* Ambient Background Decoration / Corner Halos */}
       {anims.backgroundDecorations && (
         <div
           className="absolute inset-0 transition-opacity duration-700"
           style={{
-            background: `radial-gradient(circle at 12% 8%, ${theme.accentColor}16 0%, transparent 36%), radial-gradient(circle at 88% 12%, ${theme.primaryColor}14 0%, transparent 38%)`,
+            background:
+              effectiveIntensity === 'immersive'
+                ? `radial-gradient(circle at 12% 10%, ${theme.accentColor}26 0%, transparent 42%), radial-gradient(circle at 88% 14%, ${theme.primaryColor}22 0%, transparent 44%), radial-gradient(circle at 50% 92%, ${theme.secondaryColor}18 0%, transparent 45%)`
+                : `radial-gradient(circle at 12% 10%, ${theme.accentColor}1C 0%, transparent 38%), radial-gradient(circle at 88% 14%, ${theme.primaryColor}18 0%, transparent 40%)`,
           }}
         />
       )}
 
-      {/* Subtle Light Effects (Aura / Crescent Glow / Shimmer) */}
+      {/* Light Effects (Aura / Crescent Glow / Shimmer) */}
       {anims.lightEffects && theme.lightEffect !== 'none' && (
         <div
-          className="absolute -top-24 left-1/2 -translate-x-1/2 w-[72%] h-56 rounded-full blur-3xl opacity-30"
+          className="absolute -top-20 left-1/2 -translate-x-1/2 w-[78%] h-60 rounded-full blur-3xl"
           style={{
+            opacity: effectiveIntensity === 'subtle' ? 0.25 : effectiveIntensity === 'immersive' ? 0.44 : 0.34,
             background: `linear-gradient(90deg, transparent, ${theme.accentColor}, ${theme.secondaryColor}, transparent)`,
           }}
         />
@@ -176,8 +234,8 @@ export default function FestiveCanvasOverlay({
           }}
         >
           <svg
-            width="28"
-            height={l.stringLen + 40}
+            width="30"
+            height={l.stringLen + 42}
             viewBox={`0 0 28 ${l.stringLen + 40}`}
             fill="none"
           >
@@ -187,24 +245,44 @@ export default function FestiveCanvasOverlay({
               x2="14"
               y2={l.stringLen}
               stroke={theme.accentColor}
-              strokeOpacity="0.65"
-              strokeWidth="1.2"
+              strokeOpacity="0.72"
+              strokeWidth="1.3"
             />
             <path
               d={`M9 ${l.stringLen + 2}H19L22 ${l.stringLen + 11}V${l.stringLen + 24}L14 ${l.stringLen + 31}L6 ${l.stringLen + 24}V${l.stringLen + 11}L9 ${l.stringLen + 2}Z`}
               fill={theme.primaryColor}
-              fillOpacity="0.62"
+              fillOpacity="0.72"
               stroke={theme.accentColor}
-              strokeWidth="1.4"
+              strokeWidth="1.5"
             />
             <circle
               cx="14"
               cy={l.stringLen + 17}
-              r="3.8"
+              r="4.2"
               fill="#FFF3C4"
-              fillOpacity="0.92"
+              fillOpacity="0.96"
             />
           </svg>
+        </div>
+      ))}
+
+      {/* Floating Perimeter Emojis */}
+      {themedEmojiItems.map((em) => (
+        <div
+          key={`emoji-${em.id}`}
+          className="absolute festive-emoji-float drop-shadow-[0_4px_10px_rgba(0,0,0,0.25)]"
+          style={{
+            left: `${em.leftPct}%`,
+            top: `${em.topPct}%`,
+            fontSize: `${em.sizePx}px`,
+            lineHeight: 1,
+            ['--festive-dur' as string]: `${em.durSec}s`,
+            ['--festive-drift' as string]: `${em.driftPx}px`,
+            ['--festive-opacity' as string]: opacityTarget,
+            animationDelay: `${em.delaySec}s`,
+          }}
+        >
+          {em.emoji}
         </div>
       ))}
 
@@ -228,10 +306,10 @@ export default function FestiveCanvasOverlay({
             <path
               d="M12 2V22M3.3 7L20.7 17M20.7 7L3.3 17"
               stroke="#FFFFFF"
-              strokeWidth="1.6"
+              strokeWidth="1.7"
               strokeLinecap="round"
             />
-            <circle cx="12" cy="12" r="2" fill={theme.accentColor} />
+            <circle cx="12" cy="12" r="2.2" fill={theme.accentColor} />
           </svg>
         </div>
       ))}
@@ -243,9 +321,9 @@ export default function FestiveCanvasOverlay({
           className="absolute festive-twinkle"
           style={{
             left: `${p.leftPct}%`,
-            top: `${p.topPct * 0.55}%`,
-            width: `${Math.max(10, p.sizePx - 1)}px`,
-            height: `${Math.max(10, p.sizePx - 1)}px`,
+            top: `${p.topPct * 0.62}%`,
+            width: `${Math.max(11, p.sizePx)}px`,
+            height: `${Math.max(11, p.sizePx)}px`,
             ['--festive-dur' as string]: `${(3.6 * p.durFactor).toFixed(1)}s`,
             animationDelay: `${p.delaySec}s`,
           }}
@@ -267,8 +345,8 @@ export default function FestiveCanvasOverlay({
           className="absolute bottom-0 festive-rise"
           style={{
             left: `${p.leftPct}%`,
-            width: `${p.sizePx}px`,
-            height: `${p.sizePx}px`,
+            width: `${p.sizePx + 2}px`,
+            height: `${p.sizePx + 2}px`,
             ['--festive-dur' as string]: `${(baseDuration * p.durFactor).toFixed(1)}s`,
             ['--festive-drift' as string]: `${p.driftPx}px`,
             ['--festive-opacity' as string]: opacityTarget,
@@ -279,21 +357,21 @@ export default function FestiveCanvasOverlay({
             <path
               d="M12 20.5C6.5 16.5 3.5 12.8 3.5 9.1C3.5 6.4 5.6 4.5 8.1 4.5C9.8 4.5 11.2 5.4 12 6.8C12.8 5.4 14.2 4.5 15.9 4.5C18.4 4.5 20.5 6.4 20.5 9.1C20.5 12.8 17.5 16.5 12 20.5Z"
               fill={p.id % 2 === 0 ? theme.primaryColor : theme.accentColor}
-              fillOpacity="0.62"
+              fillOpacity="0.72"
             />
           </svg>
         </div>
       ))}
 
-      {/* Delicate Botanical Flowers / Petals */}
+      {/* Botanical Flowers / Petals */}
       {flowers.map((p) => (
         <div
           key={`flower-${p.id}`}
           className="absolute top-0 festive-fall"
           style={{
             left: `${p.leftPct}%`,
-            width: `${p.sizePx}px`,
-            height: `${p.sizePx}px`,
+            width: `${p.sizePx + 2}px`,
+            height: `${p.sizePx + 2}px`,
             ['--festive-dur' as string]: `${(baseDuration * p.durFactor * 1.1).toFixed(1)}s`,
             ['--festive-drift' as string]: `${p.driftPx * 1.3}px`,
             ['--festive-rot' as string]: `${p.rotDeg}deg`,
@@ -305,14 +383,14 @@ export default function FestiveCanvasOverlay({
             <path
               d="M12 3C14.5 6.5 16.5 9 12 13C7.5 9 9.5 6.5 12 3Z"
               fill={p.id % 2 === 0 ? theme.accentColor : theme.secondaryColor}
-              fillOpacity="0.68"
+              fillOpacity="0.74"
             />
-            <circle cx="12" cy="14" r="2.2" fill={theme.primaryColor} fillOpacity="0.6" />
+            <circle cx="12" cy="14" r="2.3" fill={theme.primaryColor} fillOpacity="0.68" />
           </svg>
         </div>
       ))}
 
-      {/* Refined Gold/Wine Confetti */}
+      {/* Confetti */}
       {confetti.map((p) => (
         <div
           key={`confetti-${p.id}`}
@@ -337,7 +415,7 @@ export default function FestiveCanvasOverlay({
                   : p.id % 3 === 1
                     ? theme.primaryColor
                     : theme.secondaryColor,
-              opacity: 0.72,
+              opacity: 0.78,
             }}
           />
         </div>
@@ -350,11 +428,11 @@ export default function FestiveCanvasOverlay({
           className="absolute bottom-0 festive-rise"
           style={{
             left: `${p.leftPct}%`,
-            width: `${Math.max(5, Math.round(p.sizePx * 0.45))}px`,
-            height: `${Math.max(5, Math.round(p.sizePx * 0.45))}px`,
-            ['--festive-dur' as string]: `${(baseDuration * p.durFactor * 1.25).toFixed(1)}s`,
+            width: `${Math.max(6, Math.round(p.sizePx * 0.5))}px`,
+            height: `${Math.max(6, Math.round(p.sizePx * 0.5))}px`,
+            ['--festive-dur' as string]: `${(baseDuration * p.durFactor * 1.2).toFixed(1)}s`,
             ['--festive-drift' as string]: `${p.driftPx}px`,
-            ['--festive-opacity' as string]: opacityTarget * 0.75,
+            ['--festive-opacity' as string]: opacityTarget * 0.82,
             animationDelay: `${p.delaySec}s`,
           }}
         >
@@ -362,22 +440,48 @@ export default function FestiveCanvasOverlay({
             className="w-full h-full rounded-full blur-[0.5px]"
             style={{
               backgroundColor: theme.accentColor,
-              boxShadow: `0 0 8px ${theme.accentColor}`,
+              boxShadow: `0 0 10px ${theme.accentColor}`,
             }}
           />
         </div>
       ))}
 
-      {/* Subtle Animated Character Emblem (Desktop/Tablet or Contained Studio) */}
+      {/* Optional Admin Custom Festive GIF / Animated Illustration */}
+      {theme.decorationGifUrl && (
+        <div
+          className={`absolute ${
+            contained
+              ? 'left-3 bottom-3 w-14 h-14'
+              : effectiveDevice === 'mobile'
+                ? 'left-3 bottom-[124px] w-14 h-14'
+                : 'left-6 bottom-6 w-20 h-20 xl:w-24 xl:h-24'
+          } rounded-2xl overflow-hidden festive-gentle-glide shadow-[0_8px_22px_rgba(0,0,0,0.28)] border`}
+          style={{
+            borderColor: `${theme.accentColor}66`,
+            ['--festive-dur' as string]: `${Math.max(4, Math.round(baseDuration * 0.45))}s`,
+          }}
+        >
+          <img
+            src={theme.decorationGifUrl}
+            alt="Décoration festive"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
+
+      {/* Animated SVG Character Emblem */}
       {anims.animatedCharacters &&
         theme.characterTheme !== 'none' &&
-        (contained || effectiveDevice !== 'mobile') && (
+        (contained || effectiveDevice !== 'mobile' || effectiveIntensity !== 'subtle') && (
           <div
             className={`absolute ${
               contained
                 ? 'right-3 bottom-3 w-16 h-16'
-                : 'right-5 bottom-20 lg:bottom-6 w-20 h-20 xl:w-24 xl:h-24'
-            } festive-gentle-glide opacity-90 drop-shadow-[0_8px_18px_rgba(0,0,0,0.22)]`}
+                : effectiveDevice === 'mobile'
+                  ? 'right-3 bottom-[122px] w-14 h-14'
+                  : 'right-6 bottom-20 lg:bottom-8 w-24 h-24 xl:w-28 xl:h-28'
+            } festive-gentle-glide opacity-95 drop-shadow-[0_10px_22px_rgba(0,0,0,0.3)]`}
             style={{
               ['--festive-dur' as string]: `${Math.max(4, Math.round(baseDuration * 0.45))}s`,
             }}

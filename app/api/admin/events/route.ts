@@ -6,11 +6,26 @@ import { getSiteContent, saveSiteContent } from '@/app/lib/siteContent';
 import { mergeSchedulingConfigBundle } from '@/app/lib/festivePresets';
 import { evaluateActiveSchedule } from '@/app/lib/schedulingEngine';
 import { appendAuditLog } from '@/app/lib/reservationsStore.server';
-import type { SchedulingConfigBundle } from '@/app/types/events';
+import type {
+  AnimationIntensity,
+  FestiveFontKey,
+  ManualOverrideMode,
+  SchedulingConfigBundle,
+} from '@/app/types/events';
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
+
+const VALID_OVERRIDE_MODES: ManualOverrideMode[] = ['auto', 'force_active', 'force_inactive'];
+const VALID_FONT_KEYS: FestiveFontKey[] = [
+  'default',
+  'playfair',
+  'cormorant',
+  'cinzel',
+  'marcellus',
+  'outfit',
+];
 
 function sanitizeColor(val: unknown, fallback: string): string {
   if (typeof val === 'string' && HEX_COLOR_RE.test(val.trim())) {
@@ -29,6 +44,26 @@ function sanitizeSafeUrl(val: unknown, fallback: string): string {
   return fallback;
 }
 
+function sanitizeOverrideMode(val: unknown): ManualOverrideMode {
+  if (typeof val === 'string' && (VALID_OVERRIDE_MODES as string[]).includes(val)) {
+    return val as ManualOverrideMode;
+  }
+  return 'auto';
+}
+
+function sanitizeIntensity(val: unknown): AnimationIntensity {
+  if (val === 'subtle' || val === 'balanced' || val === 'immersive') return val;
+  if (val === 'normal') return 'balanced';
+  return 'balanced';
+}
+
+function sanitizeFontKey(val: unknown): FestiveFontKey {
+  if (typeof val === 'string' && (VALID_FONT_KEYS as string[]).includes(val)) {
+    return val as FestiveFontKey;
+  }
+  return 'playfair';
+}
+
 function sanitizeBundle(
   incoming: Partial<SchedulingConfigBundle>,
   current: SchedulingConfigBundle
@@ -45,6 +80,8 @@ function sanitizeBundle(
     startTime: TIME_RE.test(String(ev.startTime || '')) ? ev.startTime : '00:00',
     endTime: TIME_RE.test(String(ev.endTime || '')) ? ev.endTime : '23:59',
     priority: Math.max(0, Math.min(999, Math.round(Number(ev.priority) || 0))),
+    autoTriggerEnabled: ev.autoTriggerEnabled !== false,
+    manualOverride: sanitizeOverrideMode(ev.manualOverride),
     theme: {
       ...ev.theme,
       primaryColor: sanitizeColor(ev.theme.primaryColor, '#5A0A0A'),
@@ -57,6 +94,12 @@ function sanitizeBundle(
       bannerCtaText: String(ev.theme.bannerCtaText || '').trim().slice(0, 60),
       bannerCtaLink: sanitizeSafeUrl(ev.theme.bannerCtaLink, '/booking/'),
       bannerImage: sanitizeSafeUrl(ev.theme.bannerImage, ''),
+      decorationGifUrl: sanitizeSafeUrl(ev.theme.decorationGifUrl, ''),
+      fontFamily: sanitizeFontKey(ev.theme.fontFamily),
+      headerEmoji: String(ev.theme.headerEmoji || '').trim().slice(0, 16),
+      headerBadgeText: String(ev.theme.headerBadgeText || '').trim().slice(0, 48),
+      headerThemed: ev.theme.headerThemed !== false,
+      intensity: sanitizeIntensity(ev.theme.intensity),
     },
     updatedAt: ev.updatedAt || nowIso,
   }));
@@ -77,6 +120,8 @@ function sanitizeBundle(
       startTime: TIME_RE.test(String(p.startTime || '')) ? p.startTime : '00:00',
       endTime: TIME_RE.test(String(p.endTime || '')) ? p.endTime : '23:59',
       priority: Math.max(0, Math.min(999, Math.round(Number(p.priority) || 0))),
+      autoTriggerEnabled: p.autoTriggerEnabled !== false,
+      manualOverride: sanitizeOverrideMode(p.manualOverride),
       display: {
         ...p.display,
         badgeLabel: String(p.display?.badgeLabel || '').trim().slice(0, 50),

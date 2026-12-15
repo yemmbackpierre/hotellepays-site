@@ -12,6 +12,11 @@ import "swiper/css/navigation";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { useFestiveExperience } from "@/app/components/festive/FestiveExperienceProvider";
+import {
+    getDefaultHeaderEmoji,
+    getFestiveFontStack,
+    hexToRgba,
+} from "@/app/lib/festiveThemeUtils";
 
 type Slide = {
     title: string;
@@ -29,22 +34,30 @@ type BannerSliderProps = {
 const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
     const bannerRef = useRef<HTMLDivElement>(null);
     const festiveCtx = useFestiveExperience();
-    const activeEvent = festiveCtx?.evaluation?.activeEvent ?? null;
+    const activeEvent = festiveCtx?.activeEvent ?? null;
     const motionPref = festiveCtx?.motionPref ?? "normal";
     const enableSectionAnim =
         Boolean(activeEvent?.theme?.animations?.sectionAnimations) &&
         motionPref !== "off";
+
+    const theme = activeEvent?.theme;
+    const heroFont = activeEvent ? getFestiveFontStack(theme?.fontFamily) : undefined;
+    const heroEmoji = activeEvent
+        ? theme?.headerEmoji?.trim() || getDefaultHeaderEmoji(theme!.decorationPreset)
+        : "";
+    const heroCrestLabel = activeEvent
+        ? theme?.headerBadgeText?.trim() || activeEvent.name
+        : "";
 
     useEffect(() => {
         if (!bannerRef.current) return;
 
         gsap.registerPlugin(SplitText);
 
-        // Sélectionne tous les titres avec la classe text-reveal-anim
         const titles = bannerRef.current.querySelectorAll(".banner-title.text-reveal-anim");
 
         titles.forEach((title) => {
-            const split = new SplitText(title, { type: "words" }); // animation par mots
+            const split = new SplitText(title, { type: "words" });
             gsap.from(split.words, {
                 duration: 1,
                 opacity: 0,
@@ -80,39 +93,74 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
                                     className="banner-bg"
                                     style={{ backgroundImage: `url(${slide.image})` }}
                                 ></div>
+                                {activeEvent && theme && (
+                                    <div
+                                        aria-hidden="true"
+                                        className="pointer-events-none position-absolute top-0 start-0 w-100 h-100"
+                                        style={{
+                                            zIndex: 1,
+                                            background: `linear-gradient(135deg, ${hexToRgba(theme.bannerBgColor, 0.42)} 0%, ${hexToRgba(theme.primaryColor, 0.34)} 55%, ${hexToRgba(theme.secondaryColor, 0.26)} 100%)`,
+                                        }}
+                                    />
+                                )}
                                 <div className="container">
                                     <div className="row align-items-center">
                                         <div className="col-xl-9">
                                             <div className="banner-content position-relative z-3">
                                                 <div className="banner-title-box">
+                                                    {activeEvent && theme && heroCrestLabel && (
+                                                        <div
+                                                            className="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill"
+                                                            style={{
+                                                                backgroundColor: hexToRgba(theme.bannerBgColor, 0.72),
+                                                                border: `1px solid ${hexToRgba(theme.accentColor, 0.55)}`,
+                                                                color: theme.accentColor,
+                                                                fontFamily: heroFont,
+                                                                fontSize: "13px",
+                                                                fontWeight: 600,
+                                                                backdropFilter: "blur(8px)",
+                                                            }}
+                                                        >
+                                                            {heroEmoji && <span aria-hidden="true">{heroEmoji}</span>}
+                                                            <span>{heroCrestLabel}</span>
+                                                        </div>
+                                                    )}
                                                     <div className="banner-star-rating">
                                                         {[...Array(3)].map((_, i) => (
                                                             <i
                                                                 key={i}
                                                                 className="fa-sharp fa-solid fa-star-sharp"
+                                                                style={
+                                                                    activeEvent && theme
+                                                                        ? { color: theme.accentColor }
+                                                                        : undefined
+                                                                }
                                                             ></i>
                                                         ))}
                                                     </div>
-                                                    <h1 className="banner-title text-reveal-anim">
+                                                    <h1
+                                                        className="banner-title text-reveal-anim"
+                                                        style={heroFont ? { fontFamily: heroFont } : undefined}
+                                                    >
                                                         {slide.title}
                                                     </h1>
                                                     <p className="banner-paragraph">{slide.description}</p>
                                                 </div>
                                                 <div className="banner-btn-box d-flex flex-wrap align-items-center gap-3">
                                                     <a className="theme-btn-main" href={slide.buttonLink}>
-                            <span className="theme-btn-arrow-left">
-                              <img
-                                  src="/assets/images/icons/button-arrow.svg"
-                                  alt="arrow"
-                              />
-                            </span>
+                                                        <span className="theme-btn-arrow-left">
+                                                            <img
+                                                                src="/assets/images/icons/button-arrow.svg"
+                                                                alt="arrow"
+                                                            />
+                                                        </span>
                                                         <span className="theme-btn">{slide.buttonText}</span>
                                                         <span className="theme-btn-arrow-right">
-                              <img
-                                  src="/assets/images/icons/button-arrow.svg"
-                                  alt="arrow"
-                              />
-                            </span>
+                                                            <img
+                                                                src="/assets/images/icons/button-arrow.svg"
+                                                                alt="arrow"
+                                                            />
+                                                        </span>
                                                     </a>
                                                     <Link
                                                         href="/profile/"
@@ -120,8 +168,12 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
                                                         style={{
                                                             minHeight: "48px",
                                                             borderRadius: "30px",
-                                                            border: "1px solid rgba(255, 255, 255, 0.55)",
-                                                            backgroundColor: "rgba(4, 6, 24, 0.48)",
+                                                            border: activeEvent && theme
+                                                                ? `1px solid ${hexToRgba(theme.accentColor, 0.65)}`
+                                                                : "1px solid rgba(255, 255, 255, 0.55)",
+                                                            backgroundColor: activeEvent && theme
+                                                                ? hexToRgba(theme.bannerBgColor, 0.62)
+                                                                : "rgba(4, 6, 24, 0.48)",
                                                             backdropFilter: "blur(8px)",
                                                             fontSize: "15px",
                                                         }}
@@ -164,7 +216,11 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ slides = sliderData }) => {
                 </div>
 
                 <div className="common-heading-wrap text-center">
-                    <h2 id="common-heading" className="common-heading">
+                    <h2
+                        id="common-heading"
+                        className="common-heading"
+                        style={heroFont ? { fontFamily: heroFont } : undefined}
+                    >
                         Hôtel Le Pays
                     </h2>
                 </div>

@@ -1,12 +1,22 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { usePathname } from 'next/navigation';
 import type {
   ActiveScheduleEvaluation,
+  FestiveEventRecord,
   VisitorMotionPreference,
 } from '@/app/types/events';
 import { matchesVisibilityScope } from '@/app/lib/schedulingEngine';
+import { getFestiveFontStack } from '@/app/lib/festiveThemeUtils';
 import FestiveCanvasOverlay from './FestiveCanvasOverlay';
 import FestiveBannerAndPromoLayer from './FestiveBannerAndPromoLayer';
 
@@ -33,8 +43,24 @@ function readMotionPrefSnapshot(defaultPref: VisitorMotionPreference): VisitorMo
   return defaultPref;
 }
 
+function buildEvaluationFingerprint(ev: ActiveScheduleEvaluation): string {
+  const promoSig = (ev.activePromotions || [])
+    .map((p) => `${p.id}:${p.updatedAt}`)
+    .join(',');
+  return [
+    ev.activeEvent?.id || 'none',
+    ev.activeEvent?.updatedAt || '',
+    ev.nextEvent?.id || 'none',
+    ev.nextTransitionAtMs || 0,
+    ev.globalDefaults?.defaultVisitorMotion || 'normal',
+    ev.globalDefaults?.disableFestiveOnSensitivePayment ? '1' : '0',
+    promoSig,
+  ].join('|');
+}
+
 interface FestiveContextValue {
   evaluation: ActiveScheduleEvaluation;
+  activeEvent: FestiveEventRecord | null;
   motionPref: VisitorMotionPreference;
   setMotionPref: (next: VisitorMotionPreference) => void;
   refreshSchedule: () => Promise<void>;
@@ -57,6 +83,12 @@ export default function FestiveExperienceProvider({
 }: FestiveExperienceProviderProps) {
   const pathname = usePathname() || '/';
   const [evaluation, setEvaluation] = useState<ActiveScheduleEvaluation>(initialEvaluation);
+  const fingerprintRef = useRef<string>(buildEvaluationFingerprint(initialEvaluation));
+  const clockOffsetMsRef = useRef<number>(0);
+
+  useEffect(() => {
+    clockOffsetMsRef.current = initialEvaluation.serverNowMs - Date.now();
+  }, [initialEvaluation.serverNowMs]);
 
   const defaultPref = evaluation.globalDefaults?.defaultVisitorMotion || 'normal';
   const motionPref = useSyncExternalStore(
@@ -80,46 +112,68 @@ export default function FestiveExperienceProvider({
       if (!res.ok) return;
       const data = (await res.json()) as { ok?: boolean; evaluation?: ActiveScheduleEvaluation };
       if (data?.ok && data.evaluation) {
-        setEvaluation(data.evaluation);
+        clockOffsetMsRef.current = data.evaluation.serverNowMs - Date.now();
+        const nextFp = buildEvaluationFingerprint(data.evaluation);
+        // Never restart an already-running event animation unnecessarily on background polls
+        if (nextFp !== fingerprintRef.current) {
+          fingerprintRef.current = nextFp;
+          setEvaluation(data.evaluation);
+        }
       }
     } catch {
       // Silently preserve last known safe state if transient offline
     }
   }, []);
 
-  // Autonomous exact transition timer (Africa/Dakar) + 60s drift heartbeat — zero cron job required
+  // Autonomous exact transition timer (Africa/Dakar) + 30s heartbeat + 5s boundary watchdog
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const intervalId = window.setInterval(() => {
       void refreshSchedule();
-    }, 60_000);
+    }, 30_000);
 
     let transitionTimerId: number | null = null;
-    if (evaluation.nextTransitionAtMs && evaluation.serverNowMs) {
-      const deltaMs = evaluation.nextTransitionAtMs - evaluation.serverNowMs;
-      if (deltaMs > 0 && deltaMs < 24 * 60 * 60 * 1000) {
+    if (evaluation.nextTransitionAtMs) {
+      const estimatedNow = Date.now() + clockOffsetMsRef.current;
+      const deltaMs = evaluation.nextTransitionAtMs - estimatedNow;
+      if (deltaMs <= 0) {
+        transitionTimerId = window.setTimeout(() => {
+          void refreshSchedule();
+        }, 120);
+      } else if (deltaMs < 24 * 60 * 60 * 1000) {
         transitionTimerId = window.setTimeout(() => {
           void refreshSchedule();
         }, deltaMs + 120);
       }
     }
 
-    const onVisibilityChange = () => {
+    const boundaryWatchdog = window.setInterval(() => {
+      if (!evaluation.nextTransitionAtMs) return;
+      const estimatedNow = Date.now() + clockOffsetMsRef.current;
+      if (estimatedNow >= evaluation.nextTransitionAtMs) {
+        void refreshSchedule();
+      }
+    }, 5_000);
+
+    const onVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
         void refreshSchedule();
       }
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+    window.addEventListener('focus', onVisibilityOrFocus);
 
     return () => {
       window.clearInterval(intervalId);
+      window.clearInterval(boundaryWatchdog);
       if (transitionTimerId !== null) {
         window.clearTimeout(transitionTimerId);
       }
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+      window.removeEventListener('focus', onVisibilityOrFocus);
     };
-  }, [evaluation.nextTransitionAtMs, evaluation.serverNowMs, refreshSchedule]);
+  }, [evaluation.nextTransitionAtMs, refreshSchedule]);
 
   const isAdminRoute = pathname.startsWith('/lepays-dsb');
   const isSensitiveRoute =
@@ -145,20 +199,35 @@ export default function FestiveExperienceProvider({
         matchesVisibilityScope(pathname, promo.visibility, false)
       );
 
-  // Sync subtle CSS theme hook cleanly and restore on expiration
+  // Sync full festive CSS variables & intensity metadata on <html> and restore cleanly on expiration
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
     if (activeEvent) {
+      const normalizedIntensity =
+        activeEvent.theme.intensity === 'normal'
+          ? 'balanced'
+          : activeEvent.theme.intensity || 'balanced';
       root.setAttribute('data-festive-event', activeEvent.slug);
+      root.setAttribute('data-festive-intensity', normalizedIntensity);
       root.style.setProperty('--festive-primary', activeEvent.theme.primaryColor);
       root.style.setProperty('--festive-secondary', activeEvent.theme.secondaryColor);
       root.style.setProperty('--festive-accent', activeEvent.theme.accentColor);
+      root.style.setProperty('--festive-banner-bg', activeEvent.theme.bannerBgColor);
+      root.style.setProperty('--festive-banner-text', activeEvent.theme.bannerTextColor);
+      root.style.setProperty(
+        '--festive-font-display',
+        getFestiveFontStack(activeEvent.theme.fontFamily)
+      );
     } else {
       root.removeAttribute('data-festive-event');
+      root.removeAttribute('data-festive-intensity');
       root.style.removeProperty('--festive-primary');
       root.style.removeProperty('--festive-secondary');
       root.style.removeProperty('--festive-accent');
+      root.style.removeProperty('--festive-banner-bg');
+      root.style.removeProperty('--festive-banner-text');
+      root.style.removeProperty('--festive-font-display');
     }
   }, [activeEvent]);
 
@@ -166,6 +235,7 @@ export default function FestiveExperienceProvider({
     <FestiveContext.Provider
       value={{
         evaluation,
+        activeEvent,
         motionPref,
         setMotionPref,
         refreshSchedule,

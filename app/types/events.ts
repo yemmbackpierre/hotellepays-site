@@ -1,11 +1,15 @@
 export type ScheduledManualState = 'draft' | 'published' | 'archived';
 
+export type ManualOverrideMode = 'auto' | 'force_active' | 'force_inactive';
+
 export type ComputedScheduleStatus =
   | 'draft'
   | 'scheduled'
   | 'active'
   | 'expired'
-  | 'archived';
+  | 'archived'
+  | 'blocked_manual'
+  | 'auto_paused';
 
 export type CelebrationCategory =
   | 'international'
@@ -62,8 +66,16 @@ export type LightEffectStyle =
   | 'emerald_lantern'
   | 'aurora_subtle';
 
+export type FestiveFontKey =
+  | 'default'
+  | 'playfair'
+  | 'cormorant'
+  | 'cinzel'
+  | 'marcellus'
+  | 'outfit';
+
 export type AnimationSpeed = 'slow' | 'normal' | 'lively';
-export type AnimationIntensity = 'subtle' | 'normal';
+export type AnimationIntensity = 'subtle' | 'balanced' | 'immersive' | 'normal';
 export type VisitorMotionPreference = 'normal' | 'subtle' | 'off';
 
 export interface AnimationControlsConfig {
@@ -79,6 +91,8 @@ export interface AnimationControlsConfig {
   animatedBanners: boolean;
   sectionAnimations: boolean;
   backgroundDecorations: boolean;
+  themedEmojis?: boolean;
+  headerDecorations?: boolean;
 }
 
 export interface FestiveThemeConfig {
@@ -92,6 +106,11 @@ export interface FestiveThemeConfig {
   bannerCtaText: string;
   bannerCtaLink: string;
   bannerImage: string;
+  decorationGifUrl?: string;
+  fontFamily?: FestiveFontKey;
+  headerEmoji?: string;
+  headerBadgeText?: string;
+  headerThemed?: boolean;
   decorationPreset: DecorationPresetKey;
   characterTheme: CharacterThemeKey;
   lightEffect: LightEffectStyle;
@@ -109,6 +128,8 @@ export interface SchedulableItemBase {
   endTime: string; // HH:mm in Africa/Dakar
   priority: number;
   manualState: ScheduledManualState;
+  autoTriggerEnabled?: boolean;
+  manualOverride?: ManualOverrideMode;
 }
 
 export interface FestiveEventRecord extends SchedulableItemBase {

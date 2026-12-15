@@ -1,5 +1,14 @@
 [
   {
+    "action": "reservation.deleted",
+    "reservationNumber": "RCHLP00A6F92A69",
+    "actorEmail": "yemmbackpierre@gmail.com",
+    "actorRole": "admin",
+    "details": "Réservation supprimée (Test E2E · 40000 XOF).",
+    "id": "ab5684ee-40e1-4a82-be74-74b5ca33274b",
+    "createdAt": "2026-12-15T18:59:27.142Z"
+  },
+  {
     "action": "system.backend_switched",
     "actorEmail": "yemmbackpierre@gmail.com",
     "actorRole": "admin",

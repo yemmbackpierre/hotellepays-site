@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+    Cinzel,
+    Cormorant_Garamond,
+    Geist,
+    Geist_Mono,
+    Marcellus,
+    Outfit,
+    Playfair_Display,
+} from "next/font/google";
 import "./globals.css";
 import Footer from "@/app/layouts/Footer";
 import Header from "@/app/layouts/Header";
@@ -11,9 +19,34 @@ import React from "react";
 
 export const dynamic = 'force-dynamic';
 
-// Fonts
+// Base & Festive Fonts
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+const festivePlayfair = Playfair_Display({
+    variable: "--font-festive-playfair",
+    subsets: ["latin"],
+    weight: ["500", "600", "700"],
+});
+const festiveCormorant = Cormorant_Garamond({
+    variable: "--font-festive-cormorant",
+    subsets: ["latin"],
+    weight: ["500", "600", "700"],
+});
+const festiveCinzel = Cinzel({
+    variable: "--font-festive-cinzel",
+    subsets: ["latin"],
+    weight: ["500", "600", "700"],
+});
+const festiveMarcellus = Marcellus({
+    variable: "--font-festive-marcellus",
+    subsets: ["latin"],
+    weight: ["400"],
+});
+const festiveOutfit = Outfit({
+    variable: "--font-festive-outfit",
+    subsets: ["latin"],
+    weight: ["400", "500", "600", "700"],
+});
 
 // Simple metadata constants
 const siteUrl = 'https://hotellepays.com';
@@ -88,8 +121,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         ]
     };
 
+    const fontVars = [
+        geistSans.variable,
+        geistMono.variable,
+        festivePlayfair.variable,
+        festiveCormorant.variable,
+        festiveCinzel.variable,
+        festiveMarcellus.variable,
+        festiveOutfit.variable,
+    ].join(" ");
+
     return (
-        <html lang="fr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+        <html lang="fr" className={fontVars} suppressHydrationWarning>
         <head>
             <link rel="sitemap" type="application/xml" title="Sitemap" href={siteUrl + '/sitemap.xml'}/>
         </head>

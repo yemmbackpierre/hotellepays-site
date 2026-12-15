@@ -110,7 +110,9 @@ export function parseDakarDateTimeToUtcMs(
   return Number.isFinite(utcMs) ? utcMs : null;
 }
 
-export function getScheduleWindowMs(item: Pick<SchedulableItemBase, 'startDate' | 'endDate' | 'startTime' | 'endTime'>): {
+export function getScheduleWindowMs(
+  item: Pick<SchedulableItemBase, 'startDate' | 'endDate' | 'startTime' | 'endTime'>
+): {
   startMs: number | null;
   endMs: number | null;
   valid: boolean;
@@ -123,12 +125,30 @@ export function getScheduleWindowMs(item: Pick<SchedulableItemBase, 'startDate' 
   return { startMs, endMs, valid: true };
 }
 
+/**
+ * Precedence rules:
+ * 1) archived -> 'archived'
+ * 2) draft -> 'draft' (isolated to Studio)
+ * 3) manualOverride === 'force_inactive' -> 'blocked_manual' (strictly overrides auto dates!)
+ * 4) manualOverride === 'force_active' -> 'active' (strictly overrides auto dates & autoTriggerEnabled!)
+ * 5) autoTriggerEnabled === false -> 'auto_paused' (auto triggering disabled, waits for manual activation)
+ * 6) Africa/Dakar date/time check -> 'scheduled' | 'active' | 'expired'
+ */
 export function computeScheduleStatus(
-  item: Pick<SchedulableItemBase, 'startDate' | 'endDate' | 'startTime' | 'endTime' | 'manualState'>,
+  item: Pick<
+    SchedulableItemBase,
+    'startDate' | 'endDate' | 'startTime' | 'endTime' | 'manualState' | 'autoTriggerEnabled' | 'manualOverride'
+  >,
   referenceNowMs: number = Date.now()
 ): ComputedScheduleStatus {
   if (item.manualState === 'archived') return 'archived';
   if (item.manualState === 'draft') return 'draft';
+
+  const override = item.manualOverride || 'auto';
+  if (override === 'force_inactive') return 'blocked_manual';
+  if (override === 'force_active') return 'active';
+
+  if (item.autoTriggerEnabled === false) return 'auto_paused';
 
   const { startMs, endMs, valid } = getScheduleWindowMs(item);
   if (!valid || startMs === null || endMs === null) {
@@ -177,17 +197,22 @@ export function evaluateActiveSchedule(
   for (const ev of events) {
     const effectiveManualState =
       includeSet.has(ev.id) && ev.manualState === 'draft' ? 'published' : ev.manualState;
-    const status = computeScheduleStatus({ ...ev, manualState: effectiveManualState }, referenceNowMs);
+    const status = computeScheduleStatus(
+      { ...ev, manualState: effectiveManualState },
+      referenceNowMs
+    );
     const { startMs, endMs, valid } = getScheduleWindowMs(ev);
+    const isAutoManaged =
+      (ev.manualOverride || 'auto') === 'auto' && ev.autoTriggerEnabled !== false;
 
     if (status === 'active') {
       activeEventsRaw.push(ev);
-      if (valid && endMs !== null && endMs + 1 > referenceNowMs) {
+      if (isAutoManaged && valid && endMs !== null && endMs + 1 > referenceNowMs) {
         transitionCandidates.push(endMs + 1);
       }
     } else if (status === 'scheduled' && valid && startMs !== null) {
       scheduledEventsRaw.push(ev);
-      if (startMs > referenceNowMs) {
+      if (isAutoManaged && startMs > referenceNowMs) {
         transitionCandidates.push(startMs);
       }
     }
@@ -210,12 +235,21 @@ export function evaluateActiveSchedule(
       referenceNowMs
     );
     const { startMs, endMs, valid } = getScheduleWindowMs(promo);
+    const isAutoManaged =
+      (promo.manualOverride || 'auto') === 'auto' && promo.autoTriggerEnabled !== false;
+
     if (status === 'active') {
       activePromotionsRaw.push(promo);
-      if (valid && endMs !== null && endMs + 1 > referenceNowMs) {
+      if (isAutoManaged && valid && endMs !== null && endMs + 1 > referenceNowMs) {
         transitionCandidates.push(endMs + 1);
       }
-    } else if (status === 'scheduled' && valid && startMs !== null && startMs > referenceNowMs) {
+    } else if (
+      isAutoManaged &&
+      status === 'scheduled' &&
+      valid &&
+      startMs !== null &&
+      startMs > referenceNowMs
+    ) {
       transitionCandidates.push(startMs);
     }
   }
@@ -282,7 +316,9 @@ export function matchesVisibilityScope(
   }
 }
 
-export function formatDakarWindowLabel(item: Pick<SchedulableItemBase, 'startDate' | 'endDate' | 'startTime' | 'endTime'>): string {
+export function formatDakarWindowLabel(
+  item: Pick<SchedulableItemBase, 'startDate' | 'endDate' | 'startTime' | 'endTime'>
+): string {
   const fmtDate = (d: string) => {
     const m = DATE_RE.exec(d);
     if (!m) return d;

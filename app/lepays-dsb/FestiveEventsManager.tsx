@@ -19,13 +19,16 @@ import {
 } from 'lucide-react';
 import type {
   AnimationControlsConfig,
+  AnimationIntensity,
   CelebrationCategory,
   CharacterThemeKey,
   ComputedScheduleStatus,
   DecorationPresetKey,
   EventVisibilityScope,
   FestiveEventRecord,
+  FestiveFontKey,
   LightEffectStyle,
+  ManualOverrideMode,
   PromotionCategory,
   PromotionKind,
   PromotionVisibilityScope,
@@ -45,6 +48,7 @@ import {
   evaluateActiveSchedule,
   formatDakarWindowLabel,
 } from '@/app/lib/schedulingEngine';
+import { FESTIVE_FONT_OPTIONS } from '@/app/lib/festiveThemeUtils';
 import { cardClass, ImageField, inputClass, labelClass } from './template_part/utils';
 import FestivePreviewStudio from './FestivePreviewStudio';
 
@@ -69,9 +73,11 @@ const ANIMATION_FIELDS: Array<{
   { key: 'flowers', label: 'Fleurs & pétales', hint: 'Effet floral délicat' },
   { key: 'lanterns', label: 'Lanternes', hint: 'Lanternes suspendues' },
   { key: 'confetti', label: 'Confettis', hint: 'Confettis or & bordeaux' },
+  { key: 'themedEmojis', label: 'Emojis festifs flottants', hint: 'Emojis animés en bordure' },
   { key: 'animatedCharacters', label: 'Personnages animés', hint: 'Illustration SVG raffinée' },
   { key: 'lightEffects', label: 'Effets lumineux', hint: 'Lueur atmosphérique haute' },
   { key: 'animatedBanners', label: 'Bannières animées', hint: 'Bandeau supérieur discret' },
+  { key: 'headerDecorations', label: 'Thème barre de titre', hint: 'Couleurs, emojis & badge menu' },
   { key: 'sectionAnimations', label: 'Animations des sections', hint: 'Transitions douces Hero' },
   { key: 'backgroundDecorations', label: 'Décorations de fond', hint: 'Voile ambiant subtil' },
 ];
@@ -82,6 +88,8 @@ const STATUS_META: Record<ComputedScheduleStatus, { label: string; cls: string }
   active: { label: 'Actif', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   expired: { label: 'Expiré', cls: 'bg-red-50 text-red-800 border-red-200' },
   archived: { label: 'Archivé', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  blocked_manual: { label: 'Désactivé manuel', cls: 'bg-rose-50 text-rose-900 border-rose-200' },
+  auto_paused: { label: 'Auto désactivé', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
 };
 
 const CATEGORY_LABELS: Record<CelebrationCategory, string> = {
@@ -247,6 +255,8 @@ export default function FestiveEventsManager({
       slug: `${ev.slug}-copie-${Date.now().toString().slice(-4)}`,
       name: `${ev.name} (Copie)`,
       manualState: 'draft',
+      autoTriggerEnabled: ev.autoTriggerEnabled ?? true,
+      manualOverride: 'auto',
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -301,6 +311,8 @@ export default function FestiveEventsManager({
       slug: `${promo.slug}-copie-${Date.now().toString().slice(-4)}`,
       title: `${promo.title} (Copie)`,
       manualState: 'draft',
+      autoTriggerEnabled: promo.autoTriggerEnabled ?? true,
+      manualOverride: 'auto',
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -840,6 +852,85 @@ export default function FestiveEventsManager({
                       </label>
                     </div>
                   </div>
+
+                  {/* Independent Triggering Modes (Auto vs Manual Override) */}
+                  <div className="pt-3 mt-1 border-t border-[#ECE7DD] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-[#1C1714]">
+                          Modes de déclenchement indépendants
+                        </div>
+                        <p className="text-[11px] text-[#6B6056] m-0">
+                          Le contrôle manuel est toujours prioritaire : une désactivation manuelle bloque le déclenchement automatique tant qu&apos;il reste actif.
+                        </p>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1C1714] cursor-pointer m-0 bg-white border border-[#DED8CE] rounded-xl px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedEvent.autoTriggerEnabled !== false}
+                          onChange={(e) =>
+                            updateSelectedEvent({
+                              ...selectedEvent,
+                              autoTriggerEnabled: e.target.checked,
+                            })
+                          }
+                          className="accent-[#5A0A0A] w-4 h-4"
+                        />
+                        <span>Déclenchement automatique (Africa/Dakar)</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {(
+                        [
+                          {
+                            mode: 'auto' as ManualOverrideMode,
+                            label: 'Suivre programmation auto',
+                            desc: 'S’active et expire selon dates/heures si l’auto est activé.',
+                          },
+                          {
+                            mode: 'force_active' as ManualOverrideMode,
+                            label: 'Forcer l’activation',
+                            desc: 'Active immédiatement l’événement (prioritaire sur les dates).',
+                          },
+                          {
+                            mode: 'force_inactive' as ManualOverrideMode,
+                            label: 'Forcer la désactivation',
+                            desc: 'Coupe l’événement et bloque toute réactivation automatique.',
+                          },
+                        ]
+                      ).map((opt) => {
+                        const currentOverride = selectedEvent.manualOverride || 'auto';
+                        const active = currentOverride === opt.mode;
+                        return (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            onClick={() =>
+                              updateSelectedEvent({
+                                ...selectedEvent,
+                                manualOverride: opt.mode,
+                              })
+                            }
+                            className={`text-left rounded-xl border p-2.5 cursor-pointer transition-colors ${
+                              active
+                                ? opt.mode === 'force_active'
+                                  ? 'bg-emerald-50 border-emerald-500 text-emerald-950'
+                                  : opt.mode === 'force_inactive'
+                                    ? 'bg-rose-50 border-rose-500 text-rose-950'
+                                    : 'bg-[#FAF3E6] border-[#9A6B1E] text-[#1C1714]'
+                                : 'bg-white border-[#DED8CE] text-[#4A4037] hover:bg-[#FAF9F6]'
+                            }`}
+                          >
+                            <div className="text-xs font-semibold">{opt.label}</div>
+                            <div className="text-[11px] opacity-80 mt-0.5 leading-snug">
+                              {opt.desc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Colors, Banner & Character Direction */}
@@ -962,6 +1053,106 @@ export default function FestiveEventsManager({
                     onNotify={notify}
                   />
 
+                  <ImageField
+                    label="GIF animé ou médaillon décoratif flottant optionnel"
+                    value={selectedEvent.theme.decorationGifUrl || ''}
+                    onChange={(val) =>
+                      updateSelectedEvent({
+                        ...selectedEvent,
+                        theme: { ...selectedEvent.theme, decorationGifUrl: val },
+                      })
+                    }
+                    onOpenPicker={openMediaPicker}
+                    onNotify={notify}
+                  />
+
+                  {/* Header Navigation Theming & Typography */}
+                  <div className="pt-2 border-t border-[#ECE7DD] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#1C1714]">
+                        Barre de titre, Navigation &amp; Typographie festive
+                      </span>
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#1C1714] cursor-pointer m-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedEvent.theme.headerThemed !== false}
+                          onChange={(e) =>
+                            updateSelectedEvent({
+                              ...selectedEvent,
+                              theme: {
+                                ...selectedEvent.theme,
+                                headerThemed: e.target.checked,
+                              },
+                            })
+                          }
+                          className="accent-[#5A0A0A] w-4 h-4"
+                        />
+                        <span>Adapter la barre de navigation au thème</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className={labelClass}>Police / Typographie festive</label>
+                        <select
+                          value={selectedEvent.theme.fontFamily || 'playfair'}
+                          onChange={(e) =>
+                            updateSelectedEvent({
+                              ...selectedEvent,
+                              theme: {
+                                ...selectedEvent.theme,
+                                fontFamily: e.target.value as FestiveFontKey,
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          {FESTIVE_FONT_OPTIONS.map((f) => (
+                            <option key={f.value} value={f.value}>
+                              {f.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelClass}>Emoji décoratif barre de titre</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: 🎄 ou 🌙 ou 💖"
+                          value={selectedEvent.theme.headerEmoji || ''}
+                          onChange={(e) =>
+                            updateSelectedEvent({
+                              ...selectedEvent,
+                              theme: {
+                                ...selectedEvent.theme,
+                                headerEmoji: e.target.value,
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Badge court dans la barre de titre</label>
+                        <input
+                          type="text"
+                          placeholder="Ex: Fêtes de Noël"
+                          value={selectedEvent.theme.headerBadgeText || ''}
+                          onChange={(e) =>
+                            updateSelectedEvent({
+                              ...selectedEvent,
+                              theme: {
+                                ...selectedEvent.theme,
+                                headerBadgeText: e.target.value,
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
                       <label className={labelClass}>Thème visuel</label>
@@ -1052,7 +1243,7 @@ export default function FestiveEventsManager({
                       </select>
                     </div>
                     <div>
-                      <label className={labelClass}>Vitesse &amp; Intensité</label>
+                      <label className={labelClass}>Vitesse &amp; Ambiance</label>
                       <div className="grid grid-cols-2 gap-1.5">
                         <select
                           aria-label="Vitesse des animations"
@@ -1073,32 +1264,37 @@ export default function FestiveEventsManager({
                           <option value="lively">Vive</option>
                         </select>
                         <select
-                          aria-label="Intensité des animations"
-                          value={selectedEvent.theme.intensity}
+                          aria-label="Niveau d'ambiance festive"
+                          value={
+                            selectedEvent.theme.intensity === 'normal'
+                              ? 'balanced'
+                              : selectedEvent.theme.intensity || 'balanced'
+                          }
                           onChange={(e) =>
                             updateSelectedEvent({
                               ...selectedEvent,
                               theme: {
                                 ...selectedEvent.theme,
-                                intensity: e.target.value as 'subtle' | 'normal',
+                                intensity: e.target.value as AnimationIntensity,
                               },
                             })
                           }
                           className={inputClass}
                         >
-                          <option value="subtle">Discrète</option>
-                          <option value="normal">Présente</option>
+                          <option value="subtle">Discret</option>
+                          <option value="balanced">Équilibré</option>
+                          <option value="immersive">Immersif</option>
                         </select>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 12 Independent Animation Controls */}
+                {/* 14 Independent Animation Controls */}
                 <div className={cardClass}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[#8F6516]">
-                      Activation / Désactivation individuelle des animations (12 contrôles)
+                      Activation / Désactivation individuelle des animations (14 contrôles)
                     </span>
                     <button
                       type="button"
@@ -1120,6 +1316,8 @@ export default function FestiveEventsManager({
                               animatedBanners: false,
                               sectionAnimations: false,
                               backgroundDecorations: false,
+                              themedEmojis: false,
+                              headerDecorations: false,
                             },
                           },
                         })
@@ -1485,6 +1683,41 @@ export default function FestiveEventsManager({
                         <option value="booking_only">Formulaire de réservation</option>
                         <option value="menu_only">Menu restaurant</option>
                       </select>
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Priorité manuelle</label>
+                      <select
+                        value={selectedPromo.manualOverride || 'auto'}
+                        onChange={(e) =>
+                          updateSelectedPromo({
+                            ...selectedPromo,
+                            manualOverride: e.target.value as ManualOverrideMode,
+                          })
+                        }
+                        className={inputClass}
+                      >
+                        <option value="auto">Auto (selon dates/heures)</option>
+                        <option value="force_active">Forcer actif maintenant</option>
+                        <option value="force_inactive">Forcer désactivé</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-end pb-2">
+                      <label className="inline-flex items-center gap-2 text-xs font-medium text-[#1C1714] cursor-pointer m-0">
+                        <input
+                          type="checkbox"
+                          checked={selectedPromo.autoTriggerEnabled !== false}
+                          onChange={(e) =>
+                            updateSelectedPromo({
+                              ...selectedPromo,
+                              autoTriggerEnabled: e.target.checked,
+                            })
+                          }
+                          className="accent-[#5A0A0A] w-4 h-4"
+                        />
+                        <span>Déclenchement automatique selon dates</span>
+                      </label>
                     </div>
                   </div>
                 </div>

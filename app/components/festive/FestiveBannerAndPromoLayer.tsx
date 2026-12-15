@@ -8,6 +8,7 @@ import type {
   ScheduledPromotionRecord,
   VisitorMotionPreference,
 } from '@/app/types/events';
+import { getDefaultHeaderEmoji, getFestiveContrastText, getFestiveFontStack } from '@/app/lib/festiveThemeUtils';
 
 interface FestiveBannerAndPromoLayerProps {
   activeEvent: FestiveEventRecord | null;
@@ -52,6 +53,10 @@ export default function FestiveBannerAndPromoLayer({
   const bannerItem = shouldShowEventBanner
     ? {
         id: activeEvent!.id,
+        emoji:
+          activeEvent!.theme.headerEmoji?.trim() ||
+          getDefaultHeaderEmoji(activeEvent!.theme.decorationPreset),
+        fontStack: getFestiveFontStack(activeEvent!.theme.fontFamily),
         title: activeEvent!.theme.bannerTitle,
         subtitle: activeEvent!.theme.bannerSubtitle,
         ctaText: activeEvent!.theme.bannerCtaText || 'Découvrir',
@@ -64,6 +69,8 @@ export default function FestiveBannerAndPromoLayer({
     : bannerPromo
       ? {
           id: bannerPromo.id,
+          emoji: '✨',
+          fontStack: 'inherit',
           title: bannerPromo.title,
           subtitle: bannerPromo.display.badgeLabel || bannerPromo.description,
           ctaText: bannerPromo.display.ctaText || 'En profiter',
@@ -109,13 +116,13 @@ export default function FestiveBannerAndPromoLayer({
 
   return (
     <>
-      {/* Slim Dismissible Top Celebratory / Promotional Strip (<= 44px height) */}
+      {/* Slim Dismissible Top Celebratory / Promotional Strip */}
       {bannerItem && (
         <div
           role="region"
           aria-label="Annonce événementielle Hôtel Le Pays"
-          className={`relative overflow-hidden border-b border-black/10 ${
-            contained ? 'z-20' : 'z-[25]'
+          className={`relative overflow-hidden border-b border-black/15 ${
+            contained ? 'z-20' : 'z-[130]'
           }`}
           style={{
             backgroundColor: bannerItem.bgColor,
@@ -125,18 +132,23 @@ export default function FestiveBannerAndPromoLayer({
           {bannerItem.animated && motionPref !== 'off' && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 w-1/3 opacity-20 festive-banner-shimmer"
+              className="pointer-events-none absolute inset-y-0 w-1/3 opacity-25 festive-banner-shimmer"
               style={{
                 background: `linear-gradient(90deg, transparent, ${bannerItem.accentColor}, transparent)`,
               }}
             />
           )}
 
-          <div className="relative max-w-[1320px] mx-auto px-3 sm:px-6 min-h-[38px] max-h-[44px] flex items-center justify-between gap-3 text-xs">
+          <div className="relative max-w-[1320px] mx-auto px-3 sm:px-6 min-h-[40px] max-h-[46px] flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 min-w-0">
+              {bannerItem.emoji && (
+                <span aria-hidden="true" className="text-sm shrink-0">
+                  {bannerItem.emoji}
+                </span>
+              )}
               <span
                 className="font-semibold truncate"
-                style={{ color: bannerItem.accentColor }}
+                style={{ color: bannerItem.accentColor, fontFamily: bannerItem.fontStack }}
               >
                 {bannerItem.title}
               </span>
@@ -159,7 +171,7 @@ export default function FestiveBannerAndPromoLayer({
                   className="px-2.5 py-1 rounded-md text-[11px] font-semibold no-underline whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: bannerItem.accentColor,
-                    color: '#1C1714',
+                    color: getFestiveContrastText(bannerItem.accentColor),
                   }}
                 >
                   {bannerItem.ctaText}
@@ -180,7 +192,7 @@ export default function FestiveBannerAndPromoLayer({
 
       {/* Visitor Accessibility Motion Control (only shown when an active event runs & not on sensitive route) */}
       {activeEvent && !isSensitiveRoute && !contained && (
-        <div className="fixed left-4 bottom-[74px] lg:left-auto lg:right-5 lg:bottom-5 z-[40]">
+        <div className="fixed left-4 bottom-[74px] lg:left-auto lg:right-5 lg:bottom-5 z-[9980]">
           {controlsOpen ? (
             <div className="rounded-xl bg-white/95 backdrop-blur-md border border-[#E6E2DC] shadow-lg p-2.5 flex items-center gap-1.5 text-[11px]">
               <span className="text-[#5E544B] font-medium px-1.5 whitespace-nowrap">
@@ -249,7 +261,7 @@ export default function FestiveBannerAndPromoLayer({
           role="dialog"
           aria-modal="true"
           aria-label={activePopup.title}
-          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-[100000] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs"
         >
           <div className="fixed inset-0" onClick={dismissPopup} aria-hidden="true" />
           <div className="relative z-10 w-full max-w-md rounded-2xl bg-[#FAF8F5] border border-[#E6E2DC] shadow-2xl overflow-hidden text-[#1C1714]">
